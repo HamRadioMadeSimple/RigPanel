@@ -36,7 +36,6 @@ class App(Extras):
         self.pending_freq = None
         self.freq_job_queued = False
         self.slider_jobs = {}
-        self.slider_prog = {}
         self.freq_win = None
         self.float_wf = None          # pop-out waterfall window (made on first use)
         self.wf_shown = bool(self.cfg.get("wf_show", False))
@@ -336,8 +335,6 @@ class App(Extras):
             btn = FlatButton(bf, b[0] + "m", command=lambda b=b: self.pick_band(b), font=(FONT.ui, 9, "bold"))
             btn.pack(side="left", padx=1)
             self.band_btns[b[0]] = btn
-        self.band_tail = tk.Frame(bf, bg=C["panel"])          # Tuner On / Off (per radio)
-        self.band_tail.pack(side="right")
 
         # --- mode / bandwidth / tune row
         mf = panel(r, padx=10, pady=6)
@@ -619,6 +616,7 @@ class App(Extras):
                     self._on_poll(data)
                 elif kind == "ctl":
                     self.ctl_values[data[0]] = data[1]
+                    self._ctl_to_menu(data[0], data[1])
                     self._show_ctl(*data)
                 elif kind == "ctl_level":
                     key, v, wanted = data
@@ -643,6 +641,8 @@ class App(Extras):
                     self._status("ok", f"flrig connected - {self.xcvr}")
                     self._apply_profile()
                     self.offer_add_radio()
+                    if self.startup_defaults_due is None and self.cfg.get("start_defaults", True):
+                        self.startup_defaults_due = time.monotonic() + 2.0   # 11-25b: once per start
                     if getattr(self.profile, "VFO_BY_SWAP", False):
                         # FT-891: closing flrig swaps VFOs (its restore_xcvr_vals selects B, then A), and every
                         # swap forces the data width to 500 - put the Data width back once connected (30a)
@@ -661,6 +661,8 @@ class App(Extras):
                     self.log(f"FT-891 menu {item_label(data)} can't be read or set over CAT on this radio "
                              f"- macros will skip it")
                     self._build_macro_buttons()
+                elif kind == "radio_check":
+                    self._radio_check_msg(data)
                 elif kind == "macro_state":
                     self.macro_state.update(data)
                     self.refresh_macro_buttons()
@@ -697,7 +699,23 @@ class App(Extras):
             if kind and self.mode and memory_kind(self.mode) == kind:
                 self._restore_bw(kind)            # the width list of the new mode is here: now put the width back
 
+    startup_defaults_due = None      # 11-25b: when to apply Default Settings after starting (False = done)
+
+    def _startup_defaults(self):
+        """Start with Default Settings (Settings ▾, on by default): once per start, a couple of seconds after
+        connecting, send the Voice / Data / CW Rig Setting of the mode the radio is in (only what differs)."""
+        due = self.startup_defaults_due
+        if not due or time.monotonic() < due or not self.mode or self.macro_busy:
+            return
+        self.startup_defaults_due = False
+        kind = memory_kind(self.mode)
+        m = self._kind_macro(kind) if self._has_macros() else None
+        if m is not None:
+            self.log(f"Starting with your {self.KIND_NAMES[kind]} Default Settings.")
+            self.run_macro(m["name"], quick=True, only_changed=True)
+
     def _on_poll(self, d):
+        self._startup_defaults()
         if not self._recent("freq"):
             self.freq = d["freq"]
             self.freq_disp.set(self.freq)
@@ -852,8 +870,9 @@ class App(Extras):
         self._show_vfo()
 
     def _build_mode_controls(self, prof):
-        """Mode-row controls (IC-7300: FIL1/2/3 presets and Tuner on/off)."""
-        for c in self.mode_ctl.winfo_children() + self.band_tail.winfo_children():
+        """Mode-row controls (IC-7300: FIL1/2/3 presets). (The tuner in / out button went 11-27k: TUNE switches the
+        tuner in anyway.)"""
+        for c in self.mode_ctl.winfo_children():
             c.destroy()
         for ctl in [c for c in (prof.controls if prof else []) if c.row == "mode"]:
             if ctl.kind == "select":
@@ -862,11 +881,8 @@ class App(Extras):
                 seg.pack(side="left")
                 self.ctl_widgets[ctl.key] = seg
             else:
-                where = self.band_tail if ctl.key == "tuner" else self.mode_ctl
-                text = f"{ctl.label} Off" if ctl.key == "tuner" else ctl.label
-                b = FlatButton(where, text, font=(FONT.ui, 11 if ctl.key == "tuner" else 9, "bold"),
-                               on_color=C["go"], on_fg=C["go_fg"])
-                b.config(padx=18 if ctl.key == "tuner" else 10, pady=4 if ctl.key == "tuner" else 5)
+                b = FlatButton(self.mode_ctl, ctl.label, font=(FONT.ui, 9, "bold"), on_color=C["go"], on_fg=C["go_fg"])
+                b.config(padx=10, pady=5)
                 b.command = lambda c=ctl: self.set_control(c, 0 if self.ctl_values.get(c.key) else 1, remember=False)
                 b.pack(side="left", padx=(14, 0))
                 self.ctl_widgets[ctl.key] = b
@@ -902,7 +918,7 @@ class App(Extras):
         elif isinstance(w, FlatButton):
             w.set_on(bool(value))
             if key == "tuner":                    # the big band-row button says what it is
-                w.config(text="Tuner On" if value else "Tuner Off")
+                w.config(text="Tuner In" if value else "Tuner Bypass")
 
     # ---------------- actions ----------------
     def _need_link(self):
@@ -933,11 +949,13 @@ class App(Extras):
         m = self._menu(self.root)
         m.add_command(label="Save settings to a file...", command=self.export_settings)
         m.add_command(label="Load settings from a file...", command=self.import_settings)
-        m.add_separator()
-        m.add_command(label="Save as my default", command=self.save_my_default)
-        m.add_command(label="Return to my default", command=self.return_to_default)
         m.add_command(label="Add my radio...", command=self.open_add_radio)
+        m.add_command(label="Check my radio...", command=self.check_my_radio_menu)
         m.add_separator()
+        self.start_def_var = tk.BooleanVar(value=bool(self.cfg.get("start_defaults", True)))
+        m.add_checkbutton(label="Start with Default Settings", variable=self.start_def_var,
+                          command=lambda: (self.cfg.__setitem__("start_defaults", self.start_def_var.get()),
+                                           save_config(self.cfg)))
         self.ctrl_tap_var = tk.BooleanVar(value=bool(self.cfg.get("ctrl_tap", True)))
         m.add_checkbutton(label="Tap Ctrl to bring RigPanel forward", variable=self.ctrl_tap_var,
                           command=lambda: self.set_ctrl_tap(self.ctrl_tap_var.get()))
@@ -974,25 +992,6 @@ class App(Extras):
                                           filetypes=[("RigPanel settings", "*.json"), ("All files", "*.*")])
         if path:
             self._load_settings(path, "the settings file")
-
-    def save_my_default(self):
-        try:
-            write_json(MY_DEFAULT_PATH, self._settings_now())
-            self.log("Saved as my default. Settings > Return to my default brings this setup back.")
-        except OSError as e:
-            self.log(f"Couldn't save my default: {e}")
-
-    def return_to_default(self):
-        if os.path.exists(MY_DEFAULT_PATH):
-            what, path = "your default", MY_DEFAULT_PATH
-        else:
-            what, path = "RigPanel's built-in defaults", None
-        if not messagebox.askyesno("Return to my default",
-                                   f"Replace the current settings with {what}?\n\nThis PC's sound device, flrig "
-                                   "address, radio choice and window places are kept. The current settings are "
-                                   "backed up first.", parent=self.root):
-            return
-        self._load_settings(path, what)
 
     def _load_settings(self, path, what):
         """Replace the settings (keeping this PC's own ones) and restart the window with them."""
@@ -1256,12 +1255,23 @@ class App(Extras):
         kind = memory_kind(self.mode)
         return self.cfg.setdefault(section, {}).setdefault(kind, {})
 
+    @staticmethod
+    def _pamp_att_mem(mem, key, value):
+        """IC-7300 (Icom, one P.AMP/ATT key): the remembered receive buttons follow the radio - turning one on
+        turns the other off, so the memory can't put back ATT 20 dB over P.AMP1 (11-27c)."""
+        if "PAMP" not in MACROS.all_items or not value:
+            return
+        other = {"preamp": "att", "att": "preamp"}.get(key)
+        if other and mem.get(other):
+            mem[other] = 0
+
     def set_control(self, ctl, value, remember=True):
         if not self.profile or not self._need_link():
             return
         mem = self._kind_memory("ctl_by_kind") if remember else None
         if mem is not None:
             mem[ctl.key] = value
+            self._pamp_att_mem(mem, ctl.key, value)
             save_config(self.cfg)
         self.ctl_values[ctl.key] = value
         self._show_ctl(ctl.key, value)
@@ -1341,7 +1351,11 @@ class App(Extras):
             done.append(f"{self.LEVEL_NAMES[key]} {v}")
         # receive filters the radio keeps radio-wide (FT-891: DNR, Notch, DNF) - put back
         # whatever differs from what was last set for this kind
-        for key, v in self.cfg.get("ctl_by_kind", {}).get(kind, {}).items():
+        mem = self.cfg.get("ctl_by_kind", {}).get(kind, {})
+        if "PAMP" in MACROS.all_items and mem.get("preamp") and mem.get("att"):
+            mem["att"] = 0                        # remembered before 27c with both on: keep the preamp
+            save_config(self.cfg)
+        for key, v in sorted(mem.items(), key=lambda kv: kv[0] == "preamp"):   # preamp last: it wins, like the radio
             ctl = next((c for c in (self.profile.controls if self.profile else []) if c.key == key), None)
             if ctl is not None and self.ctl_values.get(key) is not None and self.ctl_values[key] != v:
                 self.set_control(ctl, v, remember=False)
@@ -1441,6 +1455,14 @@ class App(Extras):
         """The operator's macros (a fresh copy). Older configs with just Voice/Digital are upgraded."""
         saved = self.cfg.get(MACROS.cfg_key)
         if isinstance(saved, list) and all(isinstance(m, dict) and m.get("name") for m in saved):
+            fixed = False
+            for m in saved:     # IC-7300: P.AMP and ATT can't both be on - keep the preamp, ATT OFF (11-27b)
+                it = m.get("items") or {}
+                if all(it.get(k) not in (None, "", SKIP, "OFF") for k in ("PAMP", "ATT")):
+                    it["ATT"] = "OFF"
+                    fixed = True
+            if fixed:
+                save_config(self.cfg)
             return json.loads(json.dumps(saved))
         lst = json.loads(json.dumps(MACROS.defaults))
         old = self.cfg.get("ft891_macros") if MACROS.rig == "FT-891" else None
@@ -1523,11 +1545,17 @@ class App(Extras):
             v = m["items"].get(key)
             if not v or v == SKIP:
                 continue
+            if kind_button and key in KIND_LEAVE:
+                continue      # the antenna / tuner belongs to the ANTENNA buttons (11-26d)
+            if kind_button and kind_of_button != "data" and key in DATA_ONLY:
+                continue      # Data's audio levels: only the Data setting sends them (11-26h)
+            if kind_button and key in KIND_FREE.get(kind_of_button, ()):
+                continue      # Data leaves ATT to the main-screen button (11-27d)
             if kind_button and key in self.POWER_ITEMS:
                 continue      # Voice / Data / CW leave power to the slider (operator, 11-06i)
             if kind_button and key == "MODE" and v != SSB_BY_BAND and memory_kind(v) != kind_of_button:
                 continue      # e.g. Mode CW saved in the Voice setting by "Read from radio" (11-06k)
-            if key in MACROS.menu:
+            if key in MACROS.menu and key not in MACROS.filters:   # IC-7300 AGC goes as a receive button (11-25c)
                 steps.append((key, menu_encode(key, v)))
             elif key.startswith("WIDTH"):
                 steps.append((key, int(v)))
@@ -1592,9 +1620,10 @@ class App(Extras):
         mem = self.cfg.setdefault("ctl_by_kind", {}).setdefault(kind, {})
         changed = False
         for key, v in steps:
-            ck = MACROS.filters.get(key)
-            if ck and v in ("ON", "OFF"):
-                mem[ck] = 1 if v == "ON" else 0
+            ctl = ctl_for(self, key)
+            if ctl is not None and ctl_value(ctl, v) is not None:
+                mem[ctl.key] = ctl_value(ctl, v)
+                self._pamp_att_mem(mem, ctl.key, mem[ctl.key])
                 changed = True
         if changed:
             save_config(self.cfg)
@@ -1639,7 +1668,6 @@ class App(Extras):
 
     def _macro_diffs(self, name):
         """([labels of the settings the radio doesn't match], number checked)."""
-        st = self.macro_state
         diffs = []
         try:
             steps = self._macro_steps(name)
@@ -1654,6 +1682,8 @@ class App(Extras):
                 continue          # only the filter in use shows its width
             if own_filter and key in ("FILTER", "WIDTH"):
                 continue          # the filter is only the starting choice - you switch FIL1/2/3 as signals need
+            if key in self.LEVEL_ITEMS:
+                continue          # NB / PROC level: the main-screen drop-downs - not a change (11-27i)
             ok = self._step_ok(key, val)
             if ok is None:
                 continue                               # the radio / flrig won't tell us: ignore it
@@ -1661,6 +1691,18 @@ class App(Extras):
                 diffs.append(self._diff_label(key))
             checked += 1
         return diffs, checked
+
+    # 11-27h: main-screen buttons that are also Rig Settings menu items (FT-891) - keep the menu value current,
+    # so the Default Settings note sees PROC switched on / off on the main screen. Levels (the main-screen
+    # drop-downs) never count as a change (operator, 11-27i)
+    CTL_MENU = {"proc": "PROC"}
+    LEVEL_ITEMS = ("0503", "PROCLV")
+
+    def _ctl_to_menu(self, ctl_key, value):
+        code = self.CTL_MENU.get(ctl_key)
+        if code and value is not None and self._has_macros() and code in MACROS.menu:
+            self.macro_state[code] = 1 if value else 0
+            self.refresh_macro_buttons()
 
     def _step_ok(self, key, val):
         """Does the radio already have this Rig Setting step? None = not known (yet)."""
@@ -1683,9 +1725,12 @@ class App(Extras):
             if len(next((c.options for c in self.profile.controls if c.key == "bkin"), ())) == 2:
                 want = min(want, 1)                # BKIN OFF / ON radios
             return got == want
-        if key in MACROS.filters:
-            got = self.ctl_values.get(MACROS.filters[key])
-            return None if got is None else bool(got) == (val == "ON")
+        ctl = ctl_for(self, key)
+        if ctl is not None:                       # receive buttons: compare with the live main screen
+            got = self.ctl_values.get(ctl.key)
+            if got is None:
+                return None
+            return got == ctl_value(ctl, val) if ctl.kind == "select" else bool(got) == (val == "ON")
         if key in self.ex_unsupported or st.get(key) == UNREADABLE:
             return None
         if key in MACROS.menu:
@@ -1744,15 +1789,10 @@ class App(Extras):
         m = self._kind_macro(here) if here and self._has_macros() and self.connected else None
         text = ""
         if m is not None and self.macro_busy is None and not self._recent("mode"):
-            try:
-                keys = [key for key, _ in self._macro_steps(m["name"]) if key in MACROS.menu]
-            except ValueError:
-                keys = []
-            if True:              # 11-16i: show what's known at once; menu items join as they're read
-                diffs, _ = self._macro_diffs(m["name"])
-                if diffs:
-                    shown = ", ".join(diffs[:4]) + (f" and {len(diffs) - 4} more" if len(diffs) > 4 else "")
-                    text = f"\u26a0 Changed from your {self.KIND_NAMES[here]} settings: {shown}"
+            diffs, _ = self._macro_diffs(m["name"])   # 11-16i: what's known at once; menu items join as read
+            if diffs:
+                shown = ", ".join(diffs[:4]) + (f" and {len(diffs) - 4} more" if len(diffs) > 4 else "")
+                text = f"\u26a0 Changed from your {self.KIND_NAMES[here]} settings: {shown}"
         state = (m is not None, here, text)
         if state == self.kind_note_shown:
             return

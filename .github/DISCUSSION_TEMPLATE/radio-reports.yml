@@ -1,0 +1,37 @@
+title: "<radio model> - radio check"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Radio reports** are where owners of radios other than the IC-7300 and FT-891 share how RigPanel works
+        with their radio and help each other. RigPanel's author tests only the IC-7300 and FT-891.
+
+        Easiest: in RigPanel, **Settings ▾ > Check my radio...**, then **Share with other owners** - it copies the
+        report; paste it below.
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      description: Make and model, what flrig calls it, CI-V address for Icom
+      placeholder: IC-705 (flrig calls it IC-705), CI-V A4
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: RigPanel build, flrig version, computer
+      description: The build is at the bottom right of RigPanel
+      placeholder: RigPanel 1.4.5 build 2026-11-28c, flrig 2.0.12, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Check my radio report
+      description: Paste the report (Share with other owners / Copy report put it on the clipboard)
+      render: text
+  - type: textarea
+    id: onair
+    attributes:
+      label: On the air
+      description: What worked and what didn't - frequency, mode, PTT, power, meters, the receive buttons...

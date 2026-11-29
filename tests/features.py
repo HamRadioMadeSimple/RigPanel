@@ -105,14 +105,33 @@ if FT:
     step(proc_macro, 5000)
     step(lambda: ok("Rig Setting with PROC ON / level 35", "PR01" in cat("PR0;") and "PL035" in cat("PL;")), 10)
 
-# --- All Menus (Edit Rig Settings)
-SEC, CODE, WANT = ("16", "1604", "85") if FT else ("CONN", "0065", "40")
-step(lambda: (app.open_macro_editor(), app.macro_win.set_view("all"), app.macro_win.show_section(SEC)), 4500)
-step(lambda: ok("All Menus reads a group from the radio", app.macro_win.radio_lbls[CODE].cget("text") == WANT,
-                app.macro_win.radio_lbls[CODE].cget("text")), 10)
-step(lambda: app.macro_win._copy_radio(CODE), 300)
-step(lambda: ok("click a green value copies it", app.macro_win.cells[CODE].get() == WANT), 10)
-step(lambda: (app.macro_win.set_view("common"), app.macro_win.close(), app.macro_win.close()), 500)
+# --- Radio Menus (Edit Rig Settings): a group read from the radio, one value copied, then Close asks to save
+SEC = "16" if FT else "CONN"
+G = {}
+
+
+def open_menus():
+    app.open_macro_editor()
+    app.macro_win.set_view("all")
+    app.macro_win.show_section(SEC)
+    G["code"] = next(c for c in rp.section_codes(SEC) if c not in rp.MACROS.common)   # not a My Defaults one (gold, 11-27l)
+
+
+def close_asks():
+    asked = []
+    rp.builder.messagebox.askyesnocancel = lambda *a, **k: (asked.append(a[0]), False)[1]   # No = close, don't save
+    app.macro_win.set_view("common")
+    app.macro_win.close()
+    ok("Close with changes asks Save new settings?", asked == ["Save new settings?"], asked)
+
+
+step(open_menus, 4500)
+step(lambda: ok("Radio Menus reads a group from the radio", app.macro_win.radio_lbls[G["code"]].cget("text") != "",
+                f'{G["code"]}={app.macro_win.radio_lbls[G["code"]].cget("text")}'), 10)
+step(lambda: app.macro_win._copy_radio(G["code"]), 300)
+step(lambda: ok("click a green value copies it",
+                app.macro_win.cells[G["code"]].get() == app.macro_win.radio_lbls[G["code"]].cget("text")), 10)
+step(close_asks, 500)
 
 root.after(3000, run)
 root.mainloop()

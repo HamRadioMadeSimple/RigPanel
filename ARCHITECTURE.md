@@ -1,6 +1,6 @@
-# RigPanel: Architecture (Ver 1.4.4, build 2026-11-16b)
+# RigPanel: Architecture (Ver 1.4.5, build 2026-11-28e)
 
-> This describes RigPanel **as actually built** at build 2026-11-03a.
+> This describes RigPanel **as actually built** at build 2026-11-28e.
 > The source code is authoritative: if this document and the code disagree, the code wins -
 > update this document from the code.
 >
@@ -10,7 +10,7 @@
 > real cause.
 >
 > Companion docs: `RigPanel_Session_Handoff.md` (start of a session), `dev/FLRIG_COMPATIBILITY.md`
-> (flrig findings + how to re-test), `RigPanel_v1.4.4_User_Guide.pdf`, `RigPanel-Linux-Install.pdf`, `RigPanel_Quick_Start.pdf` (Word masters kept by the author).
+> (flrig findings + how to re-test), `RigPanel_v1.4.5_User_Guide.pdf`, `RigPanel-Linux-Install.pdf`, `RigPanel_Quick_Start.pdf` (Word masters kept by the author).
 
 ---
 
@@ -25,8 +25,8 @@ has no method for something, RigPanel sends the radio's own CAT command **throug
 Features: click-a-digit tuning, bands with per-band voice/data memory, VFO A/B / swap / copy /
 split, **CLAR / RIT**, stored frequencies, S/Po/SWR/ALC meters, RF Power / Mic Gain / RF Gain / AF Volume
 + **MUTE**, receive filters, **passband SHIFT** (voice), FT-891 **PROC**, **Rig Settings** (one-click groups
-of radio settings, both radios) with an editor (**Common | All Menus** - every menu item of both radios),
-IC-7300 FIL1/2/3 (also as a Rig Settings item), Tuner in/out (both radios), DNR/NR/NB/PROC level menus,
+of radio settings, both radios) with an editor (**My Defaults | Radio Menus** - every menu item of both radios, §8.9),
+IC-7300 FIL1/2/3 (also as a Rig Settings item), DNR/NR/NB/PROC level menus,
 **VFO Scan** (FT-891 only: runs the radio's own scan, lists where it stops), **Mini Meter** and **Mini
 Levels** (floating, resizable), optional
 audio waterfall + pop-out + Compact View, Shift hot keys, Dark/Light themes, settings files.
@@ -55,10 +55,10 @@ audio waterfall + pop-out + Compact View, Shift hot keys, Dark/Light themes, set
 
 | Item | State |
 |---|---|
-| Version | `APP_VERSION = "1.4.4"`, `APP_BUILD = "2026-11-16a"` (`rigpanel/core.py`; shown in title, header, status bar). 1.4.1 = the features of 2026-10-25/26, 1.4.2 = the tidy-up |
+| Version | `APP_VERSION = "1.4.5"`, `APP_BUILD = "2026-11-28e"` (`rigpanel/core.py`; shown in title, header, status bar). 1.4.1 = the features of 2026-10-25/26, 1.4.2 = the tidy-up |
 | IC-7300 | Windows 11, **flrig 2.0.12** (current release) - proven 2026-10-24 after the hex-format fix (§5): receive controls change the radio, VFO switch fast, Rig Settings confirm. Earlier also on 2.0.10. Filter item + Save & Apply + resizable editor used by the operator 2026-10-27 (Windows PC was on 27n) |
 | FT-891 | Linux Mint (the operator's go-box PC), **flrig 2.0.09**, Digirig `/dev/ttyUSB0` 19200 baud, FC-50 + ATAS - proven 2026-10-22..24 incl. V1.4 Linux package, Tuner, DNR level, Po meter. **Proven on real flrig 2.0.12 2026-10-27** (side-by-side build on the Mint PC, build 27o: fast after the `cmd_string` + checked-read fix, FLRIG_COMPATIBILITY.md) |
-| Packaging | Windows: `build_windows.bat` (PyInstaller + Inno Setup 6, `VER=1.4.4`) → `output\RigPanel_Setup_1.4.4.exe`, installs to `C:\Program Files (x86)\RigPanel` (admin), desktop icon. Linux (11-02a, standard layout shared with the operator's other apps): `build_linux.sh` (`--appimage`: also the AppImage; GitHub builds releases on Ubuntu 22.04 via `.github/workflows/release.yml`) → `output/RigPanel_Ver_1.4.4_Linux.tar.gz` (top folder `RigPanel Ver 1.4.4`, + `VERSION`, `linux_install.sh`, install + quick-start docs); users unpack it into `~/Applications` and run `sh linux_install.sh` there (menu entry + trusted desktop icon, offers to remove older copies incl. the old `~/.local/share/rigpanel`). Install doc: `docs/RigPanel-Linux-Install.docx`. **One-step update: `bash ~/Downloads/update_linux.sh`** (newest RigPanel_V*.zip in Downloads → fresh folder → build → install; keeps `.buildenv`). Linux package proven on the Mint PC; Windows installer built and run by the operator (1.3) |
+| Packaging | Windows: `build_windows.bat` (PyInstaller + Inno Setup 6, `VER=1.4.5`) → `output\RigPanel_Setup_1.4.5.exe`, installs to `C:\Program Files (x86)\RigPanel` (admin), desktop icon. Linux (11-02a, standard layout shared with the operator's other apps): `build_linux.sh` (`--appimage`: also the AppImage; GitHub builds releases on Ubuntu 22.04 via `.github/workflows/release.yml`) → `output/RigPanel_Ver_1.4.5_Linux.tar.gz` (top folder `RigPanel Ver 1.4.5`, + `VERSION`, `linux_install.sh`, install + quick-start docs); users unpack it into `~/Applications` and run `sh linux_install.sh` there (menu entry + trusted desktop icon, offers to remove older copies incl. the old `~/.local/share/rigpanel`). Install doc: `docs/RigPanel-Linux-Install.docx`. **One-step update: `bash ~/Downloads/update_linux.sh`** (newest RigPanel_V*.zip in Downloads → fresh folder → build → install; keeps `.buildenv`). Linux package proven on the Mint PC; Windows installer built and run by the operator (1.3) |
 | Tests | `bash tests/run_all.sh /usr/bin/python3.12`: `names_check.py`, then `regress.py` and `features.py` against `mock_flrig.py` (FT-891 `--real891`, IC-7300 `--flrig212`). Result of the 27q run: §10. Voice Scan checks removed from `features.py` with the feature |
 | Python | 3.9+, standard library + Tk; `numpy`, `sounddevice`, `pillow` only for the waterfall |
 | Repo | Ready for GitHub (README, CHANGELOG, requirements.txt, .gitignore, .gitattributes (line endings), GPL-3.0 planned). Handoff file is git-ignored |
@@ -74,8 +74,8 @@ in a later module, which broke Compact View until build 24h. Check with the AST 
 
 | Module | Lines | Owns |
 |---|---|---|
-| `core.py` | ~355 | `APP_*`, `DATA_DIR`/`CONFIG_PATH`/`RES_DIR`, `DEFAULT_CONFIG`, `load_config`/`save_config`/`write_json`, `PC_KEYS`, `MY_DEFAULT_PATH`/`BACKUP_PATH`, `FONT` (ui/mono) + `pick_fonts`, `THEMES`, live palette `C`, `HUD` palette, `S_ZONES`, meter ticks, `BANDS`, helpers (`fmt_freq`, `is_data_mode`, `parse_hz`, `interp`, `debug_log`, …) |
-| `tables.py` | ~450 | Plain data: `FT891_MENU` (every EX menu + PROC/PROCLV), `FT891_SECTIONS`/`FT891_LOCKED`, Common list (`MACRO_ITEMS`, `COMMON_ITEMS`, `ALL_ITEMS`), `DEFAULT_MACRO_LIST`; `IC7300_MENU`/`IC7300_CIV` (every SET item 0001-0197 that is a simple value), `IC7300_SECTIONS`/`LOCKED`/`READONLY`, `ic7300_section`, `IC7300_ITEMS`/`ALL_ITEMS` (incl. `FILTER`, 27n), defaults; `RADIO_DEFAULTS`, `DATA_MODE_SAME`; US voice band plan `VOICE_BANDS`, `CH60`, `LICENSE_CLASSES`, `voice_range`, `voice_sideband`, `voice_band_of` (used by VFO Scan) |
+| `core.py` | ~355 | `APP_*`, `DATA_DIR`/`CONFIG_PATH`/`RES_DIR`, `DEFAULT_CONFIG`, `load_config`/`save_config`/`write_json`, `PC_KEYS`, `BACKUP_PATH`, `FONT` (ui/mono) + `pick_fonts`, `THEMES`, live palette `C`, `HUD` palette, `S_ZONES`, meter ticks, `BANDS`, helpers (`fmt_freq`, `is_data_mode`, `parse_hz`, `interp`, `debug_log`, …) |
+| `tables.py` | ~450 | Plain data: `FT891_MENU` (every EX menu + PROC/PROCLV), `FT891_SECTIONS`/`FT891_LOCKED`, Common list (`MACRO_ITEMS`, `COMMON_ITEMS`, `ALL_ITEMS`), `DEFAULT_MACRO_LIST`; `IC7300_MENU`/`IC7300_CIV` (every SET item 0001-0197 that is a simple value), `IC7300_SECTIONS`/`LOCKED`/`READONLY`, `ic7300_section`, `IC7300_ITEMS`/`ALL_ITEMS` (incl. `FILTER`, 27n), defaults; `RADIO_DEFAULTS`, `DATA_MODE_SAME`; US voice band plan `VOICE_BANDS`, `CH60`, `LICENSE_CLASSES`, `voice_range`, `voice_band_of` (used by VFO Scan) |
 | `radios.py` | ~570 | `Control`, `to_bytes`/`icom_reply_data`/`bcd`, `IcomProfile`, `YaesuProfile` (all radio commands: controls, levels, menus, SHIFT, CLAR/RIT, Po/ALC, FT-891 VFO Scan `SC`/`SQ0` + `HAS_VFO_SCAN`), `MacroSpec`, `FT891_SPEC`/`IC7300_SPEC`, `MACROS` (spec of the radio in use, switched by `make_profile`), `section_codes`, `sec_title`, `menu_encode`/`menu_decode`, `yaesu_readback`, `hex_reply_text`, `UNREADABLE`, `FLRIG212_REPLY`, `make_profile` |
 | `worker.py` | ~840 | `TimeoutTransport`, `FlrigWorker` - **the only code that talks to flrig** (incl. `vscan_*`, `shift`, `clar`, `EXTRA_READS`, flrig 2.0.12 FT-891 handling in `cat`/`cat_read`) |
 | `widgets.py` | ~520 | `FlatButton`, `Tooltip`, `Segmented`, `hex_mix`, `BarMeter`, `LevelBar`, `FreqDisplay`, `panel`/`label`/`checkbox`/`section`/`small_label`, `popup_menu` (every drop-down / right-click menu, 27j), `screen_bounds` |
@@ -84,7 +84,7 @@ in a later module, which broke Compact View until build 24h. Check with the AST 
 | `minis.py` | ~540 | `MiniMeter` (base: canvas HUD, move, corner resize, size/place memory) and `MiniLevels(MiniMeter)` |
 | `vscan.py` | ~460 | `VfoScan` window (FT-891): ▼ ■ ▲, squelch, On a signal (05-16), Begin at, License, At the end, HEARD list, click-a-digit frequency (27f-27q). `scan.py` (S-meter Voice Scan) was **removed** in 27f |
 | `extras.py` | ~400 | `CtrlTap` (system-wide Ctrl tap, 11-09) and `Extras` - mixed into `App`: CLAR/RIT, SHIFT, MUTE, VFO Scan hooks, `start_ctrl_tap` / `toggle_front` |
-| `builder.py` | ~570 | `MacroBuilder` (shown to users as **Edit Rig Settings**): Common / All Menus views, Radio now column, Save as new, one **Save** (16e; Save & Apply 27l removed), resizable + `rs_geom` (27m), tooltips |
+| `builder.py` | ~570 | `MacroBuilder` (shown to users as **Edit Rig Settings**): My Defaults / Radio Menus views, Radio now columns, Download from Rig, Take radio's values / Ignore Rig, Save (puts the current kind on the radio), Upload to Rig, Save new settings? on close (§8.9), resizable + `rs_geom` (27m), tooltips |
 | `app.py` | ~1600 | `App(Extras)` - main window, poll handling, actions, voice/data memory, Rig Settings, hot keys, settings files |
 | `main.py` | ~40 | `set_app_icon`, `main()` |
 
@@ -96,7 +96,7 @@ Entry points: `python -m rigpanel`, `run_rigpanel.py` (also the PyInstaller entr
 `rigpanel.sh`.
 
 Other files: `mock_flrig.py` (practice radio), `tests/regress.py`, `tools/` (radio diagnostic
-scripts), `examples/KW3KW_settings.json` (the operator's full station), `docs/` (PDF guides only), `images/` (README
+scripts), `examples/KW3KW_settings.json` (the operator's full station), `docs/` (PDF guides + `RADIOS.md`), `images/` (README
 screenshots), `dev/` (flrig compatibility notes), build/install
 scripts, icons.
 
@@ -209,7 +209,7 @@ guides): CI-V USB Echo Back ON, Transceive ON, USB baud matching flrig.
 | NB / NR / Notch / Auto Notch | `16 22` / `16 40` / `16 48` / `16 41` | toggle | Manual **Notch** cuts ~1500 Hz of the *audio* (WIDE): shows as a dark band in RigPanel's waterfall and is heard by digital apps, but the radio's scope (pre-DSP) doesn't show it |
 | **NR level** (▾) | `14 06` | 0-15 ↔ 0000-0255 BCD (n×255/15) | 1.4 |
 | **Filter FIL1/2/3** (mode row) | read `04` → (mode, filter); set: data mode on → `1A 06 01 ff`, else `06 mm ff` | 1-3 | Never changes the mode (USB-D stays USB-D). After a change, `get_bws` is re-read |
-| **Tuner** (mode row) | `1C 01` | 00 off · 01 on (02 = tune - not used) | In/out only; TUNE uses `rig.tune` |
+| ~~Tuner (mode row)~~ | `1C 01` | 00 off · 01 on | **Removed 11-27k / 28e** (TUNE switches the tuner in; `rig.tune`) |
 | RF gain | `14 02` | 0000-0255 BCD ↔ 0-100 % | flrig's setter ignored on this radio |
 | ALC meter | `15 13` | 0000-0255, ALC zone 120/255 | |
 | Po | flrig `get_pwrmeter` (× `get_pwrmeter_scale`) | | **Matches the radio's own Po meter** (operator: both read ~12 W under the power setting on his antenna) - leave it |
@@ -310,7 +310,7 @@ EXTERNAL) and ATAS, Linux Mint, flrig 2.0.09.
 | **DNR level** (▾) | `RL0nn;` / `RL0;` | **01-15** | 1.4; radio-wide |
 | DNF | `BC0n;` / `BC0;` | toggle | radio-wide |
 | Notch (manual) | `BP00nnn;` / `BP00;` | toggle | radio-wide |
-| **Tuner** (mode row) | `AC00n;` / `AC;` → `AC00n;` | 0 off · 1 on (`AC002;` = start tune - not used, TUNE uses `rig.tune`) | Acts on the tuner chosen in 16-15 (FC-50 or ATAS). 1.4 |
+| ~~Tuner (mode row)~~ | `AC00n;` / `AC;` | 0 off · 1 on | **Removed 11-27k / 28e**; `AC001;AC002;` stays only as the TUNE fallback without `rig.tune` |
 | RF gain | `RG0nnn;` / `RG0;` | **0-30** (`RG_MAX`) ↔ 0-100 % | |
 | ALC | `RM4;` → `RM4nnn;` | 0-255, zone 0.5 | |
 | **Po** | `RM5;` → `RM5nnn;` | 0-255, **not linear** | §7.6 |
@@ -457,8 +457,8 @@ rounded; coloured `base` buttons stay solid; `on` = pressed in, in `on_color`) -
 ### 8.2 Rows
 
 Frequency (+ VFO B block, **CLAR/RIT** block on the right; the kHz box is gone - **Shift+G** opens a
-"Go to kHz" box, `goto_box`) · BAND (+ **Tuner On / Off** far right, `band_tail`) · MODE (groups spread evenly) (Voice/Data, mode, bandwidth,
-**Shift** in USB/LSB, IC-7300 FIL1/2/3, Tuner) · **Rig Settings**
+"Go to kHz" box, `goto_box`) · BAND (tuner in / out button removed 11-27k; `band_tail` left empty) · MODE (groups spread evenly) (Voice/Data, mode, bandwidth,
+**Shift** in USB/LSB, IC-7300 FIL1/2/3) · **Rig Settings**
 ("Rig Settings:" gold, buttons with tooltip "Apply <name> Settings", Antenna group, blue
 "Edit Rig Settings") · METERS | LEVELS | RECEIVE / FILTERS · waterfall (optional) · status bar.
 Fits about 1080 (FT-891) - 1120 (IC-7300) px wide depending on fonts. The mouse wheel never changes
@@ -500,10 +500,9 @@ the Rig or Theme box (blocked - it once switched an IC-7300 to the FT-891 profil
   `_restore_levels` then leaves RF gain alone.
 - **SHIFT / CLAR / MUTE** (`extras.py`): read back after every change and followed in the background;
   MUTE keeps the volume it replaced and doesn't touch `levels_by_kind`.
-- **Edit Rig Settings** (both radios): VIEW Common | All Menus (`rs_view`), MENU GROUP dropdown with
-  "(n)" = items used, blue names = in this Rig Setting, Radio now column (read on group change / Read
-  this group; click to copy), Read from radio also refreshes the group on screen, Save as new.
-  One **Save** (16e, §8.7): applies at once if it's the Rig Setting in use, else only stores; the result shows in the
+- **Edit Rig Settings** (both radios): VIEW My Defaults | Radio Menus (`rs_view`; 1.4.5 workflow §8.9), MENU GROUP
+  dropdown with "(n)" = items used, blue names = in this Rig Setting, Radio now column (read on group change / Download from Rig, 27l; click to copy).
+  **Save** (§8.9): stores, and puts Voice / Data / CW of the current kind on the radio; the result shows in the
   editor (`_macro_done` → `macro_win.say`). **Resizable** (27m; never below its opening size; the All
   Menus table grows; size/place in `rs_geom`, a PC key). Tooltips on every button. IC-7300 **Filter**
   item (27n, §6.1a). The Hot Keys button lists the hot keys (`hotkey_menu`).
@@ -515,8 +514,8 @@ the Rig or Theme box (blocked - it once switched an IC-7300 to the FT-891 profil
   Show S-meter, `lv_smeter`, adds 58 px at size 1.0).
 - **Level menus** (`level_menu`): ▾ next to a control with `Control.level`; worker `ctl_level()`
   sets and reads back, posts `ctl_level`.
-- **Settings ▾**: Save settings to a file / Load from a file / Save as my default / Return to my
-  default (asks) / Open settings folder. Files hold **everything**, Rig Settings included. Loading keeps
+- **Settings ▾**: Save settings to a file / Load from a file / Add my radio / Start with Default Settings (1.4.5) /
+  Tap Ctrl / Open settings folder (restore-point items removed in 1.4.5). Files hold **everything**, Rig Settings included. Loading keeps
   `PC_KEYS` (host, port, rig, civ_addr, audio_device, mini/lv pos+scale, wf_float_geom, rs_geom) and backs
   up to `settings_before_load.json` first. Settings live in DATA_DIR, so program updates never touch them.
 - **Menus** (`popup_menu`, 27j): Windows - `tk_popup` then `grab_release` (the usual recipe); Linux/X11 -
@@ -596,10 +595,23 @@ the Rig or Theme box (blocked - it once switched an IC-7300 to the FT-891 profil
   old one as WIDTHn of its FILTER (FIL1 if none) - saved only on Save. `bw_by_kind[kind]["bw_fil"]["1".."3"]`.
 - 14d: last line of the Rig drop-down = "Add my radio...". 14g: `offer_add_radio` on connect - unknown radio + Auto-detect
   opens the window once per flrig name (`add_radio_asked`), pre-filled; `civ_guess` / `CIV_DEFAULTS` (radios.py).
+- **11-28a Check my radio** (`extras.run_radio_check`, Settings ▾ and a button per Icom / Yaesu radio in Add my radio):
+  needs the added radio connected. Worker `check_radio(fresh_profile)` (an unchecked `Generic*Profile`): per control
+  read the start value (none = "no answer"), try each value of `radios.CHECK_OPTIONS[family][key]` (or the control's
+  own options), keep those that read back the same, put the start value back; then up to two passes put back anything
+  that moved (ATT / P.AMP). FIL1/2/3: read only. Never transmits, no menus. Result posted as `("radio_check", ...)`;
+  saved as `custom_rigs[].check = {hide, options, date, build}`; `_apply_check` hides those controls and replaces the
+  select options, `generic_spec(..., hide)` drops their Rig Settings items. `check_labels`: Yaesu AMP1/AMP2, ATT 6 dB.
+  Report: Copy / **Share with other owners** (11-28c: clipboard + `discussions/new?category=radio-reports&title&body`;
+  other radios are community-supported), "Show all buttons again" removes `check`. Re-saving the
+  radio keeps the check if family and CI-V are unchanged. Practice radio: `--only CMD=v/v,CMD=` refuses commands /
+  values. Discussion form `.github/DISCUSSION_TEMPLATE/radio-reports.yml`; radio list `docs/RADIOS.md`.
+  Yaesu reads that don't answer as `GT0;` are tried as `GT;` (FT-450 / 450D CAT manual); kept in `check.reads`,
+  applied to `read_cmd`. Practice radio `--ft450` answers only the short reads.
 
 ### 8.7 Default Settings, one Save, only-changed sends (1.4.4, builds 16a-16j)
-- **Rig Settings are recipes, not live state.** RigPanel never applies one on its own (not at start-up either):
-  the operator's last settings stay. `_mark_kind_buttons` (every poll) shows a **Default Settings** button under
+- **Rig Settings are recipes, not live state.** RigPanel never applies one on its own while running (1.4.5:
+  Start with Default Settings applies the current kind's once at start-up, §8.8). `_mark_kind_buttons` (every poll) shows a **Default Settings** button under
   RECEIVE / FILTERS when the mode in use has a Voice / Data / CW Rig Setting; it turns amber with
   "⚠ Changed from your Voice settings: NB, AGC and n more" from `_macro_diffs`. Click = `set_voice_data(kind)`.
 - `_step_ok(key, val)` = one check per step (True / False / **None = not known yet** - never counts as changed).
@@ -609,12 +621,69 @@ the Rig or Theme box (blocked - it once switched an IC-7300 to the FT-891 profil
   `_macro_done`, dropped when the operator changes that filter's width in RigPanel or on the radio).
 - `_remember_macro_ctls`: applying a Rig Setting writes its NB / NR / ... into `ctl_by_kind[kind]` first, so
   `_restore_levels` can't put the old main-screen values back right after (16d).
-- Edit Rig Settings: **one Save** (16e) - applies at once (only changes) if it's the Rig Setting in use (kind of
-  the current mode, or a green button), else "used the next time you click ...".
+- Edit Rig Settings Save: see §8.9 (1.4.5) - the 16e "one Save" was replaced.
 - Start-up: receive controls 3 per poll, then Voice / Data / CW menu codes first (`macro_first`), 3 per poll on
   the first pass (`macro_read_once`) - note in ~5 s on the slow practice radio (was 8).
 - Level menus with > 16 entries (FT-891 PROC 0-100) in columns, opened above the arrow if they don't fit below
   (X11: a menu under the pointer closes on button release).
+
+### 8.8 1.4.5 builds 25a-25d
+- **Start with Default Settings** (`start_defaults`, default on): `_startup_defaults` from `_on_poll`, once per
+  start, 2 s after connect: `run_macro(kind Rig Setting, quick, only_changed)`.
+- Receive items in Rig Settings: `MacroSpec.filters` maps item -> profile control for ON/OFF **and** select items
+  (`RX_SELECTS` AGC / PAMP / IPO / ATT); `ctl_for` / `ctl_value` / `ctl_label` (radios.py) convert. IC-7300 "AGC"
+  is in both `IC7300_MENU` and `IC7300_FILTERS`: steps keep its label (filters path), reads still use the menu path.
+- Editor: filter row in main-screen order; Save as new removed; Defaults -> "Starting set"; Settings ▾ restore
+  point items removed (their functions removed in 28e).
+- 25d: views **My Defaults | Radio Menus**; Radio Menus = menu groups only, no top rows. **11-27l:** `section_codes`
+  returns the whole group again; My Defaults items (`mine_codes`) show in gold, disabled (same cell var), click-to-copy
+  refused. Download from Rig in Radio Menus = `read_section` with `_group_dl` -> amber diffs + Take / Ignore
+  (`dl_vals` / `dl_diffs`, `_show_take`); "Read this group" button removed.
+
+### 8.9 Edit Rig Settings workflow (1.4.5, builds 26a-27g) - `builder.py` `MacroBuilder`
+Best practice in the UI: **Download from Rig -> look -> Take radio's values / Ignore Rig / click one value -> Save**.
+- **Footer**: Save (green) | Upload <name> to Rig (red, `upload()`: `save(apply=False)`, then askyesno "Are you
+  sure...", switches mode for another kind via `set_voice_data`, else `run_macro(only_changed=True)`) | Take
+  radio's values (amber) and Ignore Rig (blue `#1f6fd6`, `keep_mine()`) shown only after a Download | status | Close.
+  Removed: Save as new, Starting set, Clear all (26e), restore points (25a).
+- **Save** (`save(apply=True)`, 27c/27f): `_commit` + checks; refused -> red status **and** `showwarning("Not
+  saved")`. Then `save_macro_list`. If the setting is Voice / Data / CW of the kind the radio is in and connected:
+  `run_macro(name, only_changed=True)` at once (empty rows are simply not sent; status names them). Another kind:
+  "goes on when you switch". Others: "Upload to Rig sends it". `take_radio` and `upload` call `save(apply=False)`.
+- **Close / window X** (`close()`, 26f): dirty -> `askyesnocancel("Save new settings?")` Yes = save then close
+  (stays open if Save is refused), No = discard, Cancel = stay. Replaced the old "click Close twice".
+- **My Defaults** (`_grid_rows`): Setting | This Rig Setting | **Radio now** (`c_radio_lbls`, `c_radio_vals`); in a
+  scrolling canvas. `capture(False)` -> `worker.capture_macro(("common", sel), keys)` -> `_show_common`: green =
+  same, amber = differs (`dl_diffs`), amber banner `dl_banner` + Take / Ignore. Download into Voice while the radio
+  is in Data asks first. MODE and `_leave()` keys never count as differences for kinds. Click one value =
+  `_copy_common`.
+- **Every row needs a value** for Voice / Data / CW (26d): `_kind_choices` drops "—" from their combos,
+  `_blanks()` rows red ("pick a value"). `skip_hint` says "Every row needs a value" / "— = leave it alone".
+- **Rows a kind never sets** (`_data_only()`, greyed + disabled, Radio now text `_grey_text`): Voice / CW ->
+  `DATA_ONLY` (IC-7300 0067 0065 0064 0060 0059; FT-891 0801 0809 0810 0811 0812) "set in Data" (27a); Data ->
+  `KIND_FREE["data"] = ("ATT",)` "main screen" (27d). Cleared to SKIP on `_load`, so a Save drops old values.
+  `app._macro_steps` skips the same (plus `KIND_LEAVE` FT-891 0512/1615 and `POWER_ITEMS`), so they are never
+  sent nor named in the amber note.
+- **IC-7300 P.AMP / ATT** (one key on the radio; ATT on turns the preamp off): editor traces (`_pamp_att`) turn the
+  other OFF; `_pamp_att_both()` -> red note on load (`_warn_pamp`, shown after the "radio is in Voice" hello) and
+  Save refused. `app.macro_list()` repairs saved settings with both on (keeps P.AMP, ATT OFF, saves once, 27b).
+  Receive memory `ctl_by_kind` follows too (`_pamp_att_mem` in `set_control` / `_remember_macro_ctls`; old
+  both-on memory repaired in `_restore_levels`, preamp restored last) (27c). Keyed on `"PAMP" in MACROS.all_items`
+  (Icom specs only); FT-891 IPO / ATT are independent.
+- List colours: Voice blue / Data green / CW red (stored-frequency colours). Opens on the current kind's setting.
+- Tests: `tests/features.py` Radio Menus step picks the first item of `section_codes(SEC)` that isn't a My Defaults one (27l) and checks the Save new settings? pop-up (patched askyesnocancel).
+
+### 8.10 Builds 27h-28e (operator's Linux / FT-891 and IC-7300 tests, 2026-11-27 to 29)
+- **27h / 27i** Default Settings note: PROC switched on the main screen counts (`CTL_MENU` keeps `macro_state["PROC"]`
+  current); level drop-downs never count (`LEVEL_ITEMS` 0503 / PROCLV skipped in `_macro_diffs`).
+- **27j / 27k** Tuner in / out button removed (TUNE switches the tuner in); its `tuner` controls removed 28e.
+- **27l** Radio Menus groups show every item (My Defaults ones gold, disabled); Download from Rig works per group.
+- **28a-28d** Check my radio (§8.6); other radios community-supported (Discussions > Radio reports, `docs/RADIOS.md`);
+  "RECEIVE / FILTERS buttons" and "Should work (untested)" as the words in the docs.
+- **28e** dead code removed (restore points, tuner controls, `voice_sideband`, `DATA_LOWER`, Read this group button);
+  pyflakes / vulture / pylint duplicate-code clean.
+- Guides: **RigPanel_Add_Your_Radio** (.docx made by `tools/guide_src/make_guide.js` from screenshots; run
+  `node tools/guide_src/make_guide.js tools/guide_src/shots icon.png out.docx`, then export the PDF).
 
 ## 9. Settings file (`DATA_DIR/settings.json`)
 
@@ -638,9 +707,10 @@ change what an existing key means.
 | `scan_band`, `scan_pos`, `scan_presets`, `scan_preset`, `scan_step`, `scan_hold_s`, `scan_weak`, `scan_strong` | **unused** (old Voice Scan) - left in existing files, harmless |
 | `rf_per_band`, `rf_by_band` (`{"rig:band": %}`) | RF gain per band |
 | `custom_rigs`, `add_radio_asked` | Add my radio (14c / 14g) |
+| `start_defaults` (default on) | Start with Default Settings (1.4.5) |
 | `bw_by_kind[kind]["bw_fil"]` (`"1".."3"`), `fil_width_sent` (`{"kind:n": "2400"}`) | IC-7300 width per filter (16b, 16h) |
 
-Also in DATA_DIR: `my_default.json`, `settings_before_load.json`, `rigpanel_debug.log` (200 KB cap).
+Also in DATA_DIR: `my_default.json` (restore points - menu items removed in 1.4.5, file may remain), `settings_before_load.json`, `rigpanel_debug.log` (200 KB cap).
 
 ---
 
@@ -650,12 +720,12 @@ Also in DATA_DIR: `my_default.json`, `settings_before_load.json`, `rigpanel_debu
   FT-891: X garbling, silent sets with 6 s wait, no VFO select, per-VFO swap, 500 Hz reset),
   `--flrig212` (strict no-space hex in, `" %2X"`/FF out, no echo), `--ignore-rfgain`, `--slow-*`,
   `--cat-delay`. Knows FT-891 RM5 (operator's curve), AC, RL0; IC-7300 menu items, COMP/TBW/MONI/VOX,
-  `04`/`06`/`1A 06` filter, `1C 01` tuner, `14 06` NR level. 27f-27o: FT-891 **really scans** on SC1/SC2
+  `04`/`06`/`1A 06` filter, `1C 01` tuner (in / out control removed 11-27k), `14 06` NR level. 27f-27o: FT-891 **really scans** on SC1/SC2
   (~22 kHz/s, runs out of the band like the real one, 5 s on its pretend stations when SQ0 < 40), knows
   `SQ0`, `SC`, `rig.cmd_string`, `main.get_version` (2.0.12 with `--flrig212`, else 2.0.09); with
   `--flrig212` the FT-891 **mixes up 25 % of answers** like real 2.0.12. Use `--cat-delay 0.15` to catch
   timing bugs the instant mock hides (the 27h edge-limit bug passed without it).
-- **All tests**: `bash tests/run_all.sh python3.12` (needs Xvfb + openbox; the sandbox may need
+- **All tests**: `bash tests/run_all.sh python3.12` (28e: FT-891 19/19 + features 17/17, IC-7300 15/15 + features 14/14) (needs Xvfb + openbox; the sandbox may need
   `apt install python3-tk openbox` and `pip install numpy pillow sounddevice` for the waterfall tests).
 - **Names check** `tests/names_check.py` - no radio needed; run after moving code between modules.
 - **Features** `tests/features.py <tmp> FT-891|IC-7300 <tag>` - SHIFT, CLAR/RIT, MUTE,

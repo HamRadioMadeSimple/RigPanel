@@ -2,6 +2,9 @@
 
 Thanks for helping! Bug reports, reports of which radios work, and code are all welcome.
 
+**Radios:** the author tests RigPanel on the **IC-7300** and **FT-891** only. Every other radio is
+**community-supported** - its owners share results and fixes.
+
 ## Reporting a problem
 
 Open an issue on the [Issues page](https://github.com/HamRadioMadeSimple/RigPanel/issues) with:
@@ -11,9 +14,23 @@ Open an issue on the [Issues page](https://github.com/HamRadioMadeSimple/RigPane
 - the file `rigpanel_debug.log` - click the build text in RigPanel to open its folder
   (`%APPDATA%\RigPanel` on Windows, `~/.config/rigpanel` on Linux)
 
-Radios added with **Settings ▾ > Add my radio** are tested by users: please report what works and what
-doesn't. The scripts in `tools/` read a radio's settings for a report (read-only unless the name says
-*write*, and those put everything back).
+Issues are for problems with RigPanel itself on the IC-7300 / FT-891, or in parts that don't depend on the radio.
+
+## Your radio (not an IC-7300 or FT-891)
+
+1. **Share** - run **Settings ▾ > Check my radio...** and click **Share with other owners**: it copies the
+   report and opens a post in [Discussions > Radio reports](https://github.com/HamRadioMadeSimple/RigPanel/discussions/categories/radio-reports).
+   Other owners of the same radio find it there.
+2. **Update the list** - change your radio's row in [docs/RADIOS.md](docs/RADIOS.md) (pencil icon on GitHub)
+   and open a pull request.
+3. **Fix it** - if your radio needs different values, they are in `rigpanel/radios.py`: `CHECK_OPTIONS`
+   (the steps Check my radio tries), `GenericIcomProfile` / `GenericYaesuProfile` (commands), `CIV_DEFAULTS`
+   (CI-V addresses). Test on your radio, run the tests, and open a pull request with your Radio reports post linked.
+   The practice radio can imitate your radio: `--xcvr NAME`, `--only CMD=v/v` (refuse commands / values),
+   `--ft450` (short reads).
+
+The scripts in `tools/` read a radio's settings (read-only unless the name says *write*, and those put
+everything back).
 
 ## Running from source
 

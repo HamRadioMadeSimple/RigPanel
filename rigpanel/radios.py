@@ -99,7 +99,6 @@ class IcomProfile:
             # mode row: the radio's filter presets and the internal tuner in/out (not a tune)
             Control("filter", "Filter", "select", [("FIL1", 1), ("FIL2", 2), ("FIL3", 3)], civ=(0x04,),
                     row="mode"),
-            Control("tuner", "Tuner", "toggle", civ=(0x1C, 0x01), row="mode"),
         ]
 
     def _frame(self, body):
@@ -276,9 +275,7 @@ class YaesuProfile:
             # speech processor (transmit) and its level 0-100 - checked on the operator's radio 2026-10-26
             Control("proc", "PROC", "toggle", set_fmt="PR0{v};", read_cmd="PR0;", read_rx=r"PR0(\d)",
                     level=(0, 100, ("PL{v:03d};", "PL;", r"PL(\d{3})"), 5)),
-            # mode row: tuner (FC-50 / ATAS, per 16-15 TUNER SELECT) in or out - not a tune
-            Control("tuner", "Tuner", "toggle", set_fmt="AC00{v};", read_cmd="AC;", read_rx=r"AC00(\d)",
-                    row="mode"),
+            # (the tuner in / out control "AC00{v};" went 11-27k - TUNE switches the tuner in anyway)
         ]
 
     def set_string(self, ctl, value):
@@ -455,7 +452,8 @@ def use_macros(spec):
 
 
 def section_codes(num, spec=None):
-    """The menu items in one All Menus group, in menu order."""
+    """The menu items in one Radio Menus group, in menu order - all of them (11-27l: the ones on My Defaults
+    show too, in gold, set on My Defaults)."""
     spec = spec or MACROS
     return [c for c in sorted(spec.menu) if spec.section_of(c) == num]
 
@@ -515,6 +513,9 @@ def macro_choices(key, app=None):
     if key == "BKIN":                        # CW break-in, both radios (11-09a)
         return [SKIP] + list(BKIN_VALUES)
     if key in MACROS.filters:
+        ctl = ctl_for(app, key)
+        if ctl is not None and ctl.kind == "select":     # AGC / P.AMP / IPO / ATT (11-25c)
+            return [SKIP] + [lab for lab, _ in ctl.options]
         return [SKIP, "OFF", "ON"]
     spec = MACROS.menu[key][2]
     if isinstance(spec, dict):
@@ -589,10 +590,77 @@ class _Absent:
         raise AttributeError("not on this radio")
 
 
-def generic_spec(family, name):
+def ctl_for(app, key):
+    """The profile control behind a Rig Settings receive item (NB, P.AMP...), or None."""
+    prof = getattr(app, "profile", None)
+    ck = MACROS.filters.get(key) or ("agc" if key == "AGC" else None)   # IC-7300 AGC is a CI-V item too
+    return next((c for c in prof.controls if c.key == ck), None) if prof and ck else None
+
+
+def ctl_value(ctl, label):
+    """Rig Settings value ("ON", "P.AMP1", "20 dB"...) -> the control's number."""
+    if ctl.kind == "select":
+        return dict(ctl.options).get(label)
+    return 1 if label == "ON" else 0
+
+
+def ctl_label(ctl, v):
+    if ctl.kind == "select":
+        return next((lab for lab, n in ctl.options if n == v), None)
+    return "ON" if v else "OFF"
+
+
+# "Check my radio" (11-28a): the values tried for each receive button of an added radio. The IC-7300 / FT-891
+# ones plus the steps other models use (IC-7610 ATT 6/12/18 dB, two preamps, FTDX10 / FTDX101 ATT 6/12/18 dB, AMP2)
+CHECK_OPTIONS = {
+    "icom": {"agc": [("FAST", 1), ("MID", 2), ("SLOW", 3)],
+             "preamp": [("OFF", 0), ("P.AMP1", 1), ("P.AMP2", 2)],
+             "att": [("OFF", 0), ("6 dB", 0x06), ("10 dB", 0x10), ("12 dB", 0x12), ("18 dB", 0x18),
+                     ("20 dB", 0x20)],
+             "bkin": [("OFF", 0), ("SEMI", 1), ("FULL", 2)]},
+    "yaesu": {"agc": [("OFF", 0), ("FAST", 1), ("MID", 2), ("SLOW", 3), ("AUTO", 4)],
+              "preamp": [("IPO", 0), ("AMP", 1), ("AMP2", 2)],
+              "att": [("OFF", 0), ("ON", 1), ("12 dB", 2), ("18 dB", 3)],
+              "bkin": [("OFF", 0), ("ON", 1)]},
+}
+
+
+def check_labels(family, key, kept):
+    """Name the steps the radio took: two preamps -> AMP1 / AMP2, ATT with more steps -> 6 dB."""
+    vals = [v for _, v in kept]
+    if family == "yaesu" and key == "preamp" and 2 in vals:
+        kept = [("AMP1" if v == 1 else lab, v) for lab, v in kept]
+    if family == "yaesu" and key == "att" and any(v > 1 for v in vals):
+        kept = [("6 dB" if v == 1 else lab, v) for lab, v in kept]
+    return kept
+
+
+def _apply_check(prof, check):
+    """A radio check's result: hide the buttons the radio didn't take, keep only the steps it took."""
+    if not check:
+        return
+    hide, opts, reads = set(check.get("hide") or ()), check.get("options") or {}, check.get("reads") or {}
+    ctls = []
+    for c in prof.controls:
+        if c.key in hide:
+            continue
+        if c.key in reads and c.read_cmd:
+            c.read_cmd = reads[c.key]                    # e.g. FT-450: "GT;" instead of "GT0;"
+        if c.key in opts and c.kind == "select":
+            c.options = [(lab, int(v)) for lab, v in opts[c.key]]
+        ctls.append(c)
+    prof.controls = ctls
+
+
+def generic_spec(family, name, hide=()):
     filters = ({"NB": "nb", "NR": "nr", "NOTCH": "notch", "AUTO NOTCH": "anf"} if family == "icom"
-               else dict(MACRO_FILTERS))
+               else {k: v for k, v in MACRO_FILTERS.items() if k not in RX_SELECTS})
+    filters = {k: v for k, v in filters.items() if v not in hide}
     items = (["MODE", "FILTER", "WIDTH", "WIDTH1", "WIDTH2", "WIDTH3", "BKIN"] if family == "icom" else ["MODE", "WIDTH", "BKIN"]) + list(filters)
+    if "bkin" in hide:
+        items.remove("BKIN")
+    if "filter" in hide:
+        items = [i for i in items if i not in ("FILTER", "WIDTH1", "WIDTH2", "WIDTH3")]
     labels = dict(IC7300_LABELS if family == "icom" else MACRO_LABELS)
     labels.update({"NR": "NR", "AUTO NOTCH": "Auto Notch", "BKIN": "BKIN (CW break-in)"})
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "radio"
@@ -605,11 +673,14 @@ class GenericIcomProfile(IcomProfile):
     """Any CI-V radio: the IC-7300's common controls at its own CI-V address (no IP+, no tuner, no menus)."""
     KEEP = ("agc", "preamp", "att", "bkin", "nb", "nr", "notch", "anf", "filter")
 
-    def __init__(self, name, civ_addr):
+    FAMILY = "icom"
+
+    def __init__(self, name, civ_addr, check=None):
         super().__init__(civ_addr)
         self.name = name
         self.controls = [c for c in self.controls if c.key in self.KEEP]
-        self.macro_spec = generic_spec("icom", name)
+        _apply_check(self, check)
+        self.macro_spec = generic_spec("icom", name, (check or {}).get("hide") or ())
 
 
 class GenericYaesuProfile(YaesuProfile):
@@ -626,7 +697,9 @@ class GenericYaesuProfile(YaesuProfile):
     clar_read_strings = _Absent()
     tune_cmds = _Absent()
 
-    def __init__(self, name):
+    FAMILY = "yaesu"
+
+    def __init__(self, name, check=None):
         super().__init__()
         self.name = name
         ctls = []
@@ -639,7 +712,8 @@ class GenericYaesuProfile(YaesuProfile):
                 c.level = ()                      # level menus differ per radio
             ctls.append(c)
         self.controls = ctls
-        self.macro_spec = generic_spec("yaesu", name)
+        _apply_check(self, check)
+        self.macro_spec = generic_spec("yaesu", name, (check or {}).get("hide") or ())
 
     def level_set_string(self, key, pct):
         return None                               # RF gain range differs per radio: flrig's own setter
@@ -671,9 +745,9 @@ def make_profile(choice, xcvr, civ_hex, custom=()):
                 addr = int(str(c.get("civ") or "94"), 16)
             except ValueError:
                 addr = 0x94
-            prof = GenericIcomProfile(c["name"], addr)
+            prof = GenericIcomProfile(c["name"], addr, c.get("check"))
         elif c.get("family") == "yaesu":
-            prof = GenericYaesuProfile(c["name"])
+            prof = GenericYaesuProfile(c["name"], c.get("check"))
         else:
             return None                           # through flrig only
         use_macros(prof.macro_spec)

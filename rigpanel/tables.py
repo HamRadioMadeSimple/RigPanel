@@ -140,13 +140,23 @@ FT891_SECTIONS = [("01", "AGC"), ("02", "DISPLAY"), ("03", "DVS"), ("04", "KEYER
 # Shown but never changed by RigPanel: changing the CAT link settings would cut flrig off from
 # the radio; 18-xx are version numbers. (All 155 items checked on the operator's radio 2026-10-25.)
 FT891_LOCKED = {"0506", "0507", "0508", "1801", "1802", "1803"}
-MACRO_FILTERS = {"NB": "nb", "DNR": "nr", "DNF": "anf", "NOTCH": "notch"}   # -> YaesuProfile control keys
+MACRO_FILTERS = {"AGC": "agc", "IPO": "preamp", "ATT": "att",          # RECEIVE / FILTERS, main-screen order (11-25c)
+                 "NB": "nb", "DNR": "nr", "NOTCH": "notch", "DNF": "anf"}   # -> YaesuProfile control keys
 BKIN_VALUES = ("OFF", "SEMI", "FULL")      # Rig Settings item BKIN -> control "bkin" 0/1/2 (11-09a)
 MACRO_ITEMS = ["MODE", "WIDTH", "BKIN", "0503", "0801", "0809", "0810", "0811", "0812", "1105", "1106",
-               "1601", "1603", "1616", "PROC", "PROCLV", "NB", "DNR", "DNF", "NOTCH"]
-MACRO_LABELS = {"MODE": "Mode", "WIDTH": "Width (Hz)", "NB": "NB (noise blanker)", "DNR": "DNR",
+               "1601", "1603", "1616", "PROC", "PROCLV", "AGC", "IPO", "ATT", "NB", "DNR", "NOTCH", "DNF"]
+MACRO_LABELS = {"MODE": "Mode", "WIDTH": "Width (Hz)", "AGC": "AGC", "IPO": "IPO / AMP", "ATT": "ATT", "NB": "NB (noise blanker)", "DNR": "DNR",
                 "DNF": "DNF (auto notch)", "NOTCH": "Notch", "BKIN": "BKIN (CW break-in)"}
 SSB_BY_BAND = "LSB/USB (by band)"
+KIND_LEAVE = ("0512", "1615")   # FT-891 ATAS / TUNER SELECT: the ANTENNA buttons' job, never Voice / Data / CW
+# Data's audio (FT8, JS8...): only the Data setting stores and sends these; Voice / CW leave them alone (11-26h).
+# IC-7300 DATA MOD, USB / ACC MOD level, ACC/USB AF output level + select; FT-891 08-01 DATA MODE, 08-09..08-12.
+# Receive buttons a kind never sets: Data leaves ATT to the main-screen button - the IC-7300 keeps ATT per band and
+# ATT turns the preamp off, so a saved ATT got undone / was confusing (11-27d). Voice and CW keep ATT.
+KIND_FREE = {"data": ("ATT",)}
+DATA_ONLY = ("0067", "0065", "0064", "0060", "0059", "0801", "0809", "0810", "0811", "0812")
+RX_SELECTS = ("AGC", "PAMP", "IPO", "ATT")    # Rig Settings items with a choice of values (not ON / OFF)
+RX_KEYS = RX_SELECTS + ("IP+", "NB", "NR", "DNR", "NOTCH", "AUTO NOTCH", "DNF")   # shown blue in Common (11-25c)
 SKIP = "\u2014"                     # an em dash = "don't change this one"
 # Every setting a macro can include, in the order they're sent. Mode goes first (the
 # width table depends on it); 05-12 ATAS goes before 16-15 TUNER SELECT so the ATAS
@@ -348,14 +358,14 @@ def ic7300_section(code):
     return None
 
 
-IC7300_FILTERS = {"NB": "nb", "NR": "nr", "NOTCH": "notch", "AUTO NOTCH": "anf", "IP+": "ipplus"}
+IC7300_FILTERS = {"AGC": "agc", "PAMP": "preamp", "ATT": "att", "IP+": "ipplus", "NB": "nb", "NR": "nr", "NOTCH": "notch", "AUTO NOTCH": "anf"}   # main-screen order
 IC7300_ITEMS = ["MODE", "FILTER", "WIDTH", "WIDTH1", "WIDTH2", "WIDTH3", "BKIN", "0066", "0067", "0065", "0064", "0060", "0059", "COMP", "COMPLV", "TBW",
-                "MONI", "VOX", "AGC", "NB", "NR", "NOTCH", "AUTO NOTCH", "IP+"]
-IC7300_ALL_ITEMS = (IC7300_ITEMS[:IC7300_ITEMS.index("NB")]
+                "MONI", "VOX", "AGC", "PAMP", "ATT", "IP+", "NB", "NR", "NOTCH", "AUTO NOTCH"]
+IC7300_ALL_ITEMS = (IC7300_ITEMS[:IC7300_ITEMS.index("AGC")]
                     + [c for c in sorted(IC7300_MENU) if c.isdigit() and c not in IC7300_ITEMS]
-                    + IC7300_ITEMS[IC7300_ITEMS.index("NB"):])
+                    + IC7300_ITEMS[IC7300_ITEMS.index("AGC"):])
 IC7300_LABELS = {"BKIN": "BKIN (CW break-in)", "MODE": "Mode", "FILTER": "Filter (FIL1/2/3)", "WIDTH": "Width (Hz)",
-                 "WIDTH1": "Width FIL1 (Hz)", "WIDTH2": "Width FIL2 (Hz)", "WIDTH3": "Width FIL3 (Hz)", "NB": "NB (noise blanker)", "NR": "NR (noise reduction)",
+                 "PAMP": "P.AMP", "ATT": "ATT", "WIDTH1": "Width FIL1 (Hz)", "WIDTH2": "Width FIL2 (Hz)", "WIDTH3": "Width FIL3 (Hz)", "NB": "NB (noise blanker)", "NR": "NR (noise reduction)",
                  "NOTCH": "Notch", "AUTO NOTCH": "Auto Notch", "IP+": "IP+"}
 IC7300_DEFAULT_MACROS = [   # a typical voice / data pair (based on KW3KW's setup guides)
     {"name": "Voice", "group": "Operating", "show": True,
@@ -435,11 +445,6 @@ def voice_range(name, cls):
         return int(CH60[0] * 1000), int(CH60[-1] * 1000)
     lo, hi = b[2] if cls == "Extra" else b[1]
     return lo * 1000, hi * 1000
-
-
-def voice_sideband(name):
-    lo = voice_range(name, "Extra")[0]
-    return "USB" if lo > 10_000_000 or name == "60 m" else "LSB"
 
 
 def voice_band_of(hz):

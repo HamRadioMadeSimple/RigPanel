@@ -477,11 +477,14 @@ class FlrigWorker(threading.Thread):
                     good = self.set_bkin(want) == want
                 elif key in self.profile.macro_spec.filters:
                     ctl = self._control(self.profile.macro_spec.filters[key])
-                    want = 1 if val == "ON" else 0
+                    want = ctl_value(ctl, val) if ctl is not None else None
+                    if want is None:
+                        failed.append(label)
+                        continue
                     self.cat(self.profile.set_string(ctl, want))
                     reply = self.cat_read(self.profile.read_string(ctl))
                     got = self.profile.parse_read(ctl, reply)
-                    good = got is not None and bool(got) == bool(want)
+                    good = got is not None and (got == want if ctl.kind == "select" else bool(got) == bool(want))
                     if got is not None:
                         self.post("ctl", (ctl.key, got))
                 else:
@@ -557,9 +560,10 @@ class FlrigWorker(threading.Thread):
                         vals[key] = menu_decode(key, v)
                 elif key in self.profile.macro_spec.filters:
                     ctl = self._control(self.profile.macro_spec.filters[key])
-                    got = self.profile.parse_read(ctl, self.cat_read(self.profile.read_string(ctl)))
-                    if got is not None:
-                        vals[key] = "ON" if got else "OFF"
+                    got = self.profile.parse_read(ctl, self.cat_read(self.profile.read_string(ctl))) \
+                        if ctl is not None else None
+                    if got is not None and ctl_label(ctl, got) is not None:
+                        vals[key] = ctl_label(ctl, got)
             except xmlrpc.client.Fault:
                 pass
             except socket.timeout:
@@ -667,6 +671,71 @@ class FlrigWorker(threading.Thread):
         v = prof.parse_read(ctl, reply)
         if v is not None:
             self.post("ctl", (ctl.key, v))
+
+    # ---- Check my radio (11-28a) ----
+    def check_radio(self, prof):
+        """Try every receive button of an added radio (prof: a fresh, unchecked profile), read each back, put
+        everything back as it was. Never transmits. Posts ("radio_check", ("progress", text)) while it runs and
+        ("radio_check", ("done", result)) at the end."""
+        fam = getattr(prof, "FAMILY", "")
+        tries = CHECK_OPTIONS.get(fam, {})
+
+        def read(ctl):
+            try:
+                return prof.parse_read(ctl, self.cat_read(prof.read_string(ctl)))
+            except Exception as e:                      # noqa: BLE001 - an odd answer = no answer
+                debug_log(f"radio check: read {ctl.key}: {e}")
+                return None
+
+        def put(ctl, v):
+            try:
+                self.cat(prof.set_string(ctl, v))
+            except Exception as e:                      # noqa: BLE001
+                debug_log(f"radio check: set {ctl.key}={v}: {e}")
+
+        rows, start = [], {}
+        for n, ctl in enumerate(prof.controls, 1):
+            self.post("radio_check", ("progress", f"Checking {ctl.label} ({n} of {len(prof.controls)})..."))
+            v0 = read(ctl)
+            row = {"key": ctl.key, "label": ctl.label, "start": v0, "kept": [], "not": []}
+            if v0 is None and fam == "yaesu" and ctl.read_cmd.endswith("0;"):
+                first = ctl.read_cmd                    # FT-450 / 450D read "GT;", not "GT0;" (CAT manual)
+                ctl.read_cmd = first[:-2] + ";"
+                v0 = read(ctl)
+                if v0 is None:
+                    ctl.read_cmd = first
+                else:
+                    row["read"], row["start"] = ctl.read_cmd, v0
+            rows.append(row)
+            if v0 is None:
+                row["result"] = "no answer"
+                continue
+            start[ctl.key] = (ctl, v0)
+            if ctl.key == "filter":                     # FIL1/2/3: reading it is enough (a set also changes mode)
+                row["kept"] = list(ctl.options)
+                row["result"] = "works"
+                continue
+            opts = tries.get(ctl.key) or list(ctl.options)
+            for lab, v in opts:
+                if v == v0:
+                    row["kept"].append((lab, v))       # it is on that now: taken
+                    continue
+                put(ctl, v)
+                (row["kept"] if read(ctl) == v else row["not"]).append((lab, v))
+            put(ctl, v0)
+            row["kept"] = check_labels(fam, ctl.key, sorted(row["kept"], key=lambda o: [x for _, x in opts].index(o[1])))
+            if len(row["kept"]) < 2:
+                row["result"] = "not taken"
+            else:
+                row["result"] = "works" if not row["not"] else "partly"
+        for _ in range(2):                              # put back - one button can move another (ATT / P.AMP)
+            wrong = [(ctl, v0) for ctl, v0 in start.values() if ctl.key != "filter" and read(ctl) != v0]
+            for ctl, v0 in wrong:
+                put(ctl, v0)
+            if not wrong:
+                break
+        self.post("radio_check", ("done", {"rows": rows, "flrig": getattr(self, "flrig_ver", ""),
+                                           "restored": not wrong}))
 
     def get_bws(self):
         raw = self.try_rpc("rig.get_bws")
@@ -804,6 +873,7 @@ class FlrigWorker(threading.Thread):
                 ver = f", flrig {proxy.main.get_version()}"
             except Exception:
                 pass
+        self.flrig_ver = ver.lstrip(", ")
         # flrig 2.0.12 on: FT-891 sets go with rig.cmd_string (no wait) - see cat()
         nums = [int(x) for x in re.findall(r"\d+", ver)[:3]]
         self.yaesu_cmd_string = "rig.cmd_string" in methods and len(nums) == 3 and tuple(nums) >= (2, 0, 12)

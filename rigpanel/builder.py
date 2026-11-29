@@ -21,7 +21,6 @@ class MacroBuilder(tk.Toplevel):
         self.work = app.macro_list()            # working copy; nothing changes until Save
         self.sel = None
         self.dirty = False
-        self.confirm = None                     # second-click confirmations (delete, close)
 
         body = tk.Frame(self, bg=C["bg"])
         body.pack(fill="both", expand=True, padx=8, pady=(8, 0))
@@ -78,28 +77,23 @@ class MacroBuilder(tk.Toplevel):
 
         tools = tk.Frame(right, bg=C["panel"])
         tools.pack(fill="x", pady=(0, 6))
-        b = FlatButton(tools, "Read from radio", command=lambda: self.capture(False), font=(FONT.ui, 9, "bold"))
+        b = self.dl_btn = FlatButton(tools, "Download from Rig", command=lambda: self.capture(False),
+                                     font=(FONT.ui, 9, "bold"))
         b.pack(side="left")
-        Tooltip(b, "Fill the settings this Rig Setting uses with what the radio has now (then Save)")
-        self.read_all_btn = FlatButton(tools, "Read all settings", command=lambda: self.capture(True),
-                                       font=(FONT.ui, 9, "bold"))
-        self.read_all_btn.pack(side="left", padx=4)
-        Tooltip(self.read_all_btn, "Common view: read every Common setting from the radio.\n"
-                                   "All Menus: read the menu group on screen into the green 'Radio now' column")
-        b = FlatButton(tools, "Clear all", command=self.clear_all, font=(FONT.ui, 9, "bold"))
-        b.pack(side="left")
-        Tooltip(b, "Set every item to \u2014 (leave it alone) - the Rig Setting then changes nothing")
-        b = FlatButton(tools, "Save as new", command=self.save_as_new, font=(FONT.ui, 9, "bold"), base=C["go"],
-                       base_fg=C["go_fg"])
-        b.pack(side="left", padx=(12, 0))
-        Tooltip(b, "Save what's on the form as a NEW Rig Setting - the one you started from stays as it was")
-        tk.Label(tools, text=f"{SKIP} = leave it alone", bg=C["panel"], fg=C["dim"],
-                 font=(FONT.ui, 8)).pack(side="right")
+        Tooltip(b, "Show what the radio has now in the green 'Radio now' column (amber = differs), then ask "
+                   "whether to take the radio's values into this Rig Setting.\nRadio Menus: the group on screen")
+        # ("Read this group" went 11-27l: Download from Rig reads the group on screen in Radio Menus)
+        self.skip_hint = tk.Label(tools, text=f"{SKIP} = leave it alone", bg=C["panel"], fg=C["dim"],
+                                  font=(FONT.ui, 8))
+        self.skip_hint.pack(side="right")
 
         # One StringVar per setting, shared by both views, so a change in one shows in the other
         self.cells = {key: tk.StringVar(value=SKIP) for key in MACROS.all_items}
         for var in self.cells.values():
             var.trace_add("write", lambda *a: self._mark())
+        if "PAMP" in self.cells and "ATT" in self.cells:   # Icom: one P.AMP/ATT key - never both on (11-26g)
+            self.cells["PAMP"].trace_add("write", lambda *a: self._pamp_att("PAMP"))
+            self.cells["ATT"].trace_add("write", lambda *a: self._pamp_att("ATT"))
         self.view = "common"
         if MACROS.sections:                     # FT-891: Common | All Menus
             self.view = app.cfg.get("rs_view", "common")
@@ -107,16 +101,30 @@ class MacroBuilder(tk.Toplevel):
             vs.pack(fill="x", pady=(0, 8))
             tk.Label(vs, text="VIEW", bg=C["panel"], fg=C["gold"], font=(FONT.ui, 10, "bold")).pack(side="left", padx=(0, 8))
             self.view_btns = {}
-            for v, text in (("common", "Common"), ("all", "All Menus")):
+            for v, text in (("common", "My Defaults"), ("all", "Radio Menus")):     # 11-25d (was Common | All Menus)
                 b = FlatButton(vs, f"  {text}  ", command=lambda v=v: self.set_view(v), font=(FONT.ui, 9, "bold"))
                 b.pack(side="left", padx=(0, 3))
-                Tooltip(b, "The settings most used for Voice and Data" if v == "common"
-                        else "Every menu item of the radio, by menu group")
+                Tooltip(b, "Everything you set for this Rig Setting: mode, filters, widths, TX and RECEIVE / FILTERS"
+                        if v == "common" else "The radio's own menu items, by group - for the rare one not in My Defaults")
                 self.view_btns[v] = b
-            tk.Label(vs, text="Common = the settings most used for Voice and Data", bg=C["panel"], fg=C["dim"],
+            tk.Label(vs, text="My Defaults = what the Default Settings button puts back", bg=C["panel"], fg=C["dim"],
                      font=(FONT.ui, 8)).pack(side="left", padx=8)
+        # 11-26c: amber note after Download from Rig (shown only then)
+        self.dl_banner = tk.Label(right, text="", bg=C["bg"], fg=C["amber"], font=(FONT.ui, 10, "bold"),
+                                  anchor="w", padx=10, pady=8, relief="solid", bd=1)
+        # My Defaults scrolls, so nothing is cut off on a small screen (11-26c)
         self.common_f = tk.Frame(right, bg=C["panel"])
-        self._grid_rows(self.common_f, self._shown(MACROS.common), width=18)
+        self.c_canvas = tk.Canvas(self.common_f, bg=C["panel"], highlightthickness=0)
+        c_sb = ttk.Scrollbar(self.common_f, orient="vertical", command=self.c_canvas.yview)
+        self.c_canvas.configure(yscrollcommand=c_sb.set)
+        c_sb.pack(side="right", fill="y")
+        self.c_canvas.pack(side="left", fill="both", expand=True)
+        c_inner = tk.Frame(self.c_canvas, bg=C["panel"])
+        self.c_canvas.create_window(0, 0, window=c_inner, anchor="nw")
+        self._grid_rows(c_inner, self._shown(MACROS.common), width=18, rx_blue=True)
+        c_inner.bind("<Configure>", lambda e: self.c_canvas.configure(scrollregion=self.c_canvas.bbox("all")))
+        for w in [c_inner, self.c_canvas] + list(c_inner.winfo_children()):
+            self._wheel(w, self.c_canvas)
         self.all_f = tk.Frame(right, bg=C["panel"])
         if MACROS.sections:
             self._build_all_view(self.all_f)
@@ -126,25 +134,36 @@ class MacroBuilder(tk.Toplevel):
 
         foot = tk.Frame(self, bg=C["bg"])
         foot.pack(fill="x", padx=8, pady=8)
-        tips = (("  Save  ", self.save, dict(font=(FONT.ui, 10, "bold"), base=C["go"], base_fg=C["go_fg"]), (0, 0),
-                 "Save. The Rig Setting you're using now (e.g. Voice while in Voice) goes to the radio at once; "
-                 "the others are used the next time you click their button"),
-                ("Defaults", self.defaults, dict(font=(FONT.ui, 9, "bold")), (6, 6),
-                 "Replace ALL Rig Settings with RigPanel's starting set (click twice; Save to keep them)"))
-        for text, cmd, kw, pad, tip in tips:
-            b = FlatButton(foot, text, command=cmd, **kw)
-            b.pack(side="left", padx=pad)
-            Tooltip(b, tip)
+        # 11-26a: Download from Rig -> change -> Save (RigPanel only) -> Upload to Rig (asks first)
+        b = FlatButton(foot, "  Save  ", command=self.save, font=(FONT.ui, 10, "bold"), base=C["go"], base_fg=C["go_fg"])
+        b.pack(side="left")
+        Tooltip(b, "Save your new defaults. Voice / Data / CW of the mode the radio is in go on the radio at once")
+        self.upload_btn = FlatButton(foot, "Upload to Rig", command=self.upload, font=(FONT.ui, 10, "bold"),
+                                     base=C["tx"], base_fg="#ffffff")
+        self.upload_btn.pack(side="left", padx=(8, 0))
+        Tooltip(self.upload_btn, "Save, then send this Rig Setting to the radio (asks first). Only what differs is sent")
+        self.take_btn = FlatButton(foot, "Take radio's values", command=self.take_radio, font=(FONT.ui, 10, "bold"),
+                                   base=C["amber"], base_fg="#000000")
+        Tooltip(self.take_btn, "Copy every amber Radio now value into this Rig Setting and save (RigPanel only)")
+        self.keep_btn = FlatButton(foot, "Ignore Rig", command=self.keep_mine, font=(FONT.ui, 10, "bold"),
+                                   base="#1f6fd6", base_fg="#ffffff")
+        Tooltip(self.keep_btn, "Ignore the radio's values - your settings stay as they are (any edits still need Save)")
         self.status = tk.Label(foot, text="Pick a Rig Setting on the left.", bg=C["bg"], fg=C["dim"], font=(FONT.ui, 10, "bold"))
         self.status.pack(side="left", padx=8)
         b = FlatButton(foot, "Close", command=self.close, font=(FONT.ui, 9, "bold"))
         b.pack(side="right")
-        Tooltip(b, "Close the editor (asks if you have unsaved changes)")
+        Tooltip(b, "Close the editor (asks Save new settings? if you have unsaved changes)")
         self.protocol("WM_DELETE_WINDOW", self.close)
 
         self._loading = False
         self.set_view(self.view)
-        self._refresh_list(0)
+        # 11-26a: open on the Rig Setting of the mode the radio is in (Voice / Data / CW)
+        here = app.KIND_NAMES.get(memory_kind(app.mode)) if app.mode else None
+        start = next((i for i, m in enumerate(self.work) if here and m["name"].strip().lower() == here.lower()), 0)
+        self._refresh_list(start)
+        if here and self._sel_name() == here:
+            self.say(f"The radio is in {here} - editing your {here.upper()} settings.", C["voice"])
+        self._warn_pamp()                       # after the hello, so it isn't covered (11-26h)
         self.update_idletasks()
         self.minsize(self.winfo_reqwidth(), self.winfo_reqheight())    # never smaller than it opens
         geom = app.cfg.get("rs_geom")
@@ -162,30 +181,35 @@ class MacroBuilder(tk.Toplevel):
     # ---- the two views ----
     def _combo(self, master, key, width):
         numeric = key.startswith("WIDTH") or (key in MACROS.menu and not isinstance(MACROS.menu[key][2], dict))
-        return ttk.Combobox(master, textvariable=self.cells[key], values=macro_choices(key, self.app),
-                            width=width, state="normal" if numeric else "readonly")
+        cb = ttk.Combobox(master, textvariable=self.cells[key], values=macro_choices(key, self.app),
+                          width=width, state="normal" if numeric else "readonly")
+        cb.base_state = "normal" if numeric else "readonly"
+        return cb
 
-    def _grid_rows(self, master, keys, width):
-        for row, key in enumerate(keys):
-            tk.Label(master, text=item_label(key), bg=C["panel"], fg=C["fg"], font=(FONT.ui, 9, "bold"),
-                     anchor="w").grid(row=row, column=0, sticky="w", pady=1)
-            self._combo(master, key, width).grid(row=row, column=1, padx=(12, 0), pady=1)
+    def _grid_rows(self, master, keys, width, rx_blue=False):
+        """My Defaults: Setting | this Rig Setting | Radio now (green = same, amber = differs; click to copy)."""
+        self.c_radio_lbls, self.c_radio_vals, self.c_name_lbls, self.c_combos = {}, {}, {}, {}
+        for col, text in ((0, "Setting"), (1, "This Rig Setting"), (2, "Radio now - click to copy")):
+            tk.Label(master, text=text, bg=C["panel"], fg=C["dim"], font=(FONT.ui, 8, "bold"),
+                     anchor="w").grid(row=0, column=col, sticky="w", padx=(12, 0) if col else 0)
+        for row, key in enumerate(keys, start=1):
+            # the RECEIVE / FILTERS items in blue, quick to find (11-25c)
+            fg = C["voice"] if rx_blue and key in RX_KEYS else C["fg"]
+            nl = tk.Label(master, text=item_label(key), bg=C["panel"], fg=fg, font=(FONT.ui, 9, "bold"), anchor="w")
+            nl.grid(row=row, column=0, sticky="w", pady=1)
+            nl.base_fg = fg
+            self.c_name_lbls[key] = nl
+            cb = self._combo(master, key, width)
+            cb.grid(row=row, column=1, padx=(12, 0), pady=1)
+            self.c_combos[key] = cb
+            rl = tk.Label(master, text="", width=14, anchor="w", bg=C["panel"], fg=C["green"],
+                          font=(FONT.mono, 9, "bold"), cursor="hand2")
+            rl.grid(row=row, column=2, sticky="w", padx=(12, 0))
+            rl.bind("<Button-1>", lambda e, k=key: self._copy_common(k))
+            self.c_radio_lbls[key] = rl
 
     def _build_all_view(self, f):
-        quick = tk.Frame(f, bg=C["panel"])
-        quick.pack(fill="x")
-        top_keys = self._shown([k for k in ("MODE", "FILTER", "WIDTH", "WIDTH1", "WIDTH2", "WIDTH3", "BKIN")
-                                 if k in MACROS.all_items])   # FILTER: IC-7300 only
-        self._grid_rows(quick, top_keys, width=18)
-        names = " / ".join(k if k.isupper() and len(k) <= 3 else k.title() for k in MACROS.filters)
-        tk.Label(quick, text=names, bg=C["panel"], fg=C["fg"], font=(FONT.ui, 9, "bold"),
-                 anchor="w").grid(row=len(top_keys), column=0, sticky="w", pady=1)
-        four = tk.Frame(quick, bg=C["panel"])
-        four.grid(row=len(top_keys), column=1, sticky="w", padx=(12, 0), pady=1)
-        for key in MACROS.filters:
-            self._combo(four, key, 4).pack(side="left", padx=(0, 3))
-        tk.Frame(f, bg=C["border"], height=1).pack(fill="x", pady=8)
-
+        # 11-25d: Radio Menus shows only the menu groups - Mode, widths and RECEIVE / FILTERS are in My Defaults
         g = tk.Frame(f, bg=C["panel"])
         g.pack(fill="x")
         tk.Label(g, text="MENU GROUP", bg=C["panel"], fg=C["gold"], font=(FONT.ui, 10, "bold")).pack(side="left")
@@ -210,6 +234,7 @@ class MacroBuilder(tk.Toplevel):
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self.sec_frames, self.name_lbls, self.radio_lbls = {}, {}, {}
+        self.mine_codes = set(MACROS.common or ())
         for num, _name in MACROS.sections:
             fr = tk.Frame(self.canvas, bg=C["panel"])
             codes = section_codes(num)
@@ -220,6 +245,14 @@ class MacroBuilder(tk.Toplevel):
                 if code in MACROS.locked:
                     tk.Label(fr, text="read only" if code in MACROS.readonly else "locked (CAT link)", width=17, anchor="w",
                              bg=C["panel"], fg=C["dim"], font=(FONT.ui, 9)).grid(row=row, column=1, sticky="w")
+                elif code in self.mine_codes:     # 11-27l: on My Defaults - shown here, set there (gold)
+                    nl.config(fg=C["gold"])
+                    cb = self._combo(fr, code, 15)
+                    cb.config(state="disabled")
+                    cb.grid(row=row, column=1, sticky="w", padx=(0, 8), pady=1)
+                    self._wheel(cb)
+                    for w in (nl, cb):
+                        Tooltip(w, "A My Defaults setting - change it on My Defaults")
                 else:
                     cb = self._combo(fr, code, 15)
                     cb.grid(row=row, column=1, sticky="w", padx=(0, 8), pady=1)
@@ -242,13 +275,14 @@ class MacroBuilder(tk.Toplevel):
         for var in self.cells.values():
             var.trace_add("write", lambda *a: self._show_used())
 
-    def _wheel(self, w):
+    def _wheel(self, w, canvas=None):
         """Mouse wheel scrolls the list (and never spins a dropdown's value by accident)."""
         def scroll(e):
+            cv = canvas or self.canvas
             if e.num == 4 or getattr(e, "delta", 0) > 0:
-                self.canvas.yview_scroll(-2, "units")
+                cv.yview_scroll(-2, "units")
             else:
-                self.canvas.yview_scroll(2, "units")
+                cv.yview_scroll(2, "units")
             return "break"
         for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             w.bind(ev, scroll)
@@ -257,6 +291,8 @@ class MacroBuilder(tk.Toplevel):
         if not MACROS.sections:
             v = "common"
         self.view = v
+        if hasattr(self, "take_btn"):
+            self._hide_take()                   # a Download's Take / Ignore belongs to the view it was made in
         self.common_f.pack_forget()
         self.all_f.pack_forget()
         (self.all_f if v == "all" else self.common_f).pack(fill="both", expand=True)
@@ -264,7 +300,6 @@ class MacroBuilder(tk.Toplevel):
             for k, b in self.view_btns.items():
                 b.set_on(k == v)
             self.app.cfg["rs_view"] = v
-            self.read_all_btn.config(text="Read this group" if v == "all" else "Read all settings")
             if v == "all":
                 self.show_section(self.cur_sec)
 
@@ -290,6 +325,8 @@ class MacroBuilder(tk.Toplevel):
         if num is None:
             i = self.sec_box.current()
             num = MACROS.sections[i][0] if i >= 0 else self.cur_sec
+        if num != self.cur_sec and hasattr(self, "take_btn"):
+            self._hide_take()
         self.cur_sec = num
         self.app.cfg[f"rs_section_{MACROS.rig}"] = num
         self.canvas.itemconfig(self.sec_win, window=self.sec_frames[num])
@@ -312,6 +349,8 @@ class MacroBuilder(tk.Toplevel):
         self.app.worker.submit(lambda w: w.capture_macro(("radio", self.cur_sec), codes))
 
     def _copy_radio(self, code):
+        if code in self.mine_codes:
+            return self.say(f"{item_label(code)} is a My Defaults setting - change it on My Defaults.", C["amber"])
         if code in MACROS.locked:
             return self.say(f"{item_label(code)} is not changed by RigPanel.", C["amber"])
         v = self.radio_vals.get(code)
@@ -324,7 +363,26 @@ class MacroBuilder(tk.Toplevel):
     def say(self, text, color=None):
         self.status.config(text=text, fg=color or C["dim"])
 
+    @staticmethod
+    def _on(v):
+        return v not in ("", SKIP, "OFF")
+
+    def _pamp_att(self, key):
+        """IC-7300: ATT on turns the preamp off, P.AMP1/2 turns ATT off - the radio can't have both (11-26g)."""
+        if self._loading:
+            return
+        other = "ATT" if key == "PAMP" else "PAMP"
+        if self._on(self.cells[key].get()) and self._on(self.cells[other].get()):
+            self.cells[other].set("OFF")
+            self.say("IC-7300: ATT on turns the preamp off" if key == "ATT" else
+                     "IC-7300: the preamp on turns ATT off", C["amber"])
+
+    def _pamp_att_both(self):
+        return "PAMP" in self.cells and "ATT" in self.cells and \
+            self._on(self.cells["PAMP"].get()) and self._on(self.cells["ATT"].get())
+
     def _mark(self):
+        self._recolor_common()
         if not self._loading:
             self.dirty = True
 
@@ -347,7 +405,9 @@ class MacroBuilder(tk.Toplevel):
         self.lb.delete(0, "end")
         for m in self.work:
             self.lb.insert("end", self._list_text(m))
-            self.lb.itemconfig("end", fg=C["voice"] if m.get("group") == "Antenna" else C["fg"])
+            # 11-26a: Voice / Data / CW in the stored-frequency colours (blue / green / red); others plain
+            kind = {"voice": C["voice"], "data": C["freq"], "cw": C["red"]}.get(m["name"].strip().lower())
+            self.lb.itemconfig("end", fg=kind or C["fg"])
         if self.work:
             select = max(0, min(select, len(self.work) - 1))
             self.lb.selection_clear(0, "end")
@@ -371,7 +431,11 @@ class MacroBuilder(tk.Toplevel):
         self._loading = True
         self.sel = i
         m = self.work[i]
+        if hasattr(self, "take_btn"):
+            self._hide_take()                   # a Download's Take / Keep belongs to the Rig Setting it was made for
         self.name_var.set(m["name"])
+        if hasattr(self, "upload_btn"):
+            self.upload_btn.configure(text=f"Upload {m['name']} to Rig")
         self.group_var.set(m.get("group", "Operating"))
         self.show_var.set(m.get("show", True))
         for key, var in self.cells.items():
@@ -383,7 +447,18 @@ class MacroBuilder(tk.Toplevel):
             if self.cells[f"WIDTH{n}"].get() in ("", SKIP):
                 self.cells[f"WIDTH{n}"].set(str(it["WIDTH"]))
             self.cells["WIDTH"].set(SKIP)
+        for key in self._data_only():           # rows this kind never sets (11-26h, 11-27d)
+            self.cells[key].set(SKIP)
+        self._kind_choices()
         self._loading = False
+        self._recolor_common()
+        self._warn_pamp()
+
+    def _warn_pamp(self):
+        if self._pamp_att_both():               # saved before 26g: tell them, Save asks them to pick one
+            self.say("P.AMP and ATT are both on - the IC-7300 can't do both. Set one to OFF and Save.", C["red"])
+            return True
+        return False
 
     def _commit(self):
         """Form -> working list. Returns an error message, or None if it's fine."""
@@ -423,7 +498,8 @@ class MacroBuilder(tk.Toplevel):
             return
         new = cur[0]
         self._refresh_list(new)
-        self.say(f"Editing '{self.work[new]['name']}'.")
+        if not self._warn_pamp():
+            self.say(f"Editing '{self.work[new]['name']}'.")
 
     def _unique(self, base):
         names = {m["name"].lower() for m in self.work}
@@ -444,7 +520,7 @@ class MacroBuilder(tk.Toplevel):
         self._refresh_list(len(self.work) - 1)
         self.name_e.focus_set()
         self.name_e.select_range(0, "end")
-        self.say("New Rig Setting: name it, pick values (or Read from radio), then Save.")
+        self.say("New Rig Setting: name it, pick values (or Download from Rig), then Save.")
 
     def clone(self):
         err = self._commit()
@@ -464,7 +540,6 @@ class MacroBuilder(tk.Toplevel):
         if not self.work:
             return
         name = self.work[self.sel]["name"]
-        self.confirm = None                     # one click: nothing is gone until Save (Close can still undo it)
         del self.work[self.sel]
         self.dirty = True
         self.sel = None
@@ -482,14 +557,29 @@ class MacroBuilder(tk.Toplevel):
             self._refresh_list(j)
 
     # ---- form buttons ----
-    def clear_all(self):
-        for var in self.cells.values():
-            var.set(SKIP)       # every setting, in both views
-        self.say("All settings cleared - pick the ones this Rig Setting should set.")
-
     def capture(self, everything):
-        if everything and self.view == "all":
+        if self.view == "all":                  # Radio Menus: the group on screen, amber = differs, Take / Ignore
+            self._group_dl = self.cur_sec
             return self.read_section()
+        if not self.app.connected:
+            return self.say("Not connected to the radio.", C["amber"])
+        if not everything:                      # My Defaults (11-26b): show the radio first, then ask
+            app, name = self.app, self._sel_name() or ""
+            kind = next((k for k, n in app.KIND_NAMES.items() if n.lower() == name.strip().lower()), None)
+            here = memory_kind(app.mode) if app.mode else None
+            if kind is not None and here is not None and kind != here and not messagebox.askyesno(
+                    "Download from Rig",
+                    f"The radio is in {app.KIND_NAMES.get(here, here)} now, so it would show your "
+                    f"{app.KIND_NAMES.get(here, here).upper()} settings, not {name.upper()}.\n\n"
+                    f"Best: switch the radio to {name} first (the {name} button), then Download.\n\n"
+                    f"Download anyway?", parent=self):
+                return self.say(f"Switch the radio to {name} first, then Download from Rig.", C["amber"])
+            keys = [k for k in self._shown(MACROS.common) if k not in ("WIDTH1", "WIDTH2", "WIDTH3")]
+            keys += [k for k in ("FILTER", "WIDTH") if k not in keys]
+            for lbl in self.c_radio_lbls.values():
+                lbl.config(text="...", fg=C["dim"])
+            self.say("Reading the radio...")
+            return self.app.worker.submit(lambda w: w.capture_macro(("common", self.sel), keys))
         if not self.app.connected:
             return self.say("Not connected to the radio.", C["amber"])
         keys = [k for k in (MACROS.common if everything else MACROS.all_items)
@@ -506,14 +596,31 @@ class MacroBuilder(tk.Toplevel):
 
     def fill(self, tag, vals):
         if isinstance(tag, tuple) and tag[0] == "radio":
+            diffs = []
             for code in section_codes(tag[1]):
                 v = vals.get(code)
                 if v is not None:
                     self.radio_vals[code] = v
+                mine = self.cells[code].get() if code in self.cells else ""
+                differs = (v is not None and mine not in ("", SKIP) and code not in MACROS.locked
+                           and not self._same(code, mine, v))
+                if differs and code not in self.mine_codes:
+                    diffs.append(code)
                 self.radio_lbls[code].config(text=v if v is not None else "no answer",
-                                             fg=C["green"] if v is not None else C["dim"])
-            return self.say(f"Group {sec_title(tag[1], dict(MACROS.sections)[tag[1]])}: {len(vals)} setting(s) read. Click a green value to copy it.",
-                            C["green"])
+                                             fg=C["amber"] if differs else C["green"] if v is not None else C["dim"])
+            title = sec_title(tag[1], dict(MACROS.sections)[tag[1]])
+            if getattr(self, "_group_dl", None) != tag[1] or tag[1] != self.cur_sec:
+                return self.say(f"Group {title}: {len(vals)} setting(s) read. Click a green value to copy it.", C["green"])
+            self._group_dl = None               # 11-27l: Download from Rig in a group -> Take / Ignore here too
+            if not diffs:
+                self._hide_take()
+                return self.say(f"Group {title}: the radio matches your {(self._sel_name() or 'this').upper()} "
+                                f"settings - nothing to take.", C["green"])
+            self.dl_vals, self.dl_diffs = dict(vals), diffs
+            self._show_take(f"\u26a0  Group {title}: amber = different from your {self._sel_name() or 'this'} settings.")
+            return self.say("Or click one value to take just that one.", C["dim"])
+        if isinstance(tag, tuple) and tag[0] == "common":
+            return self._show_common(tag[1], vals)
         if tag != self.sel:
             return
         vals = dict(vals)
@@ -538,69 +645,240 @@ class MacroBuilder(tk.Toplevel):
                 where = ": " + " and ".join(parts)
         self.say(f"Filled {len(vals)} setting(s) from the radio{where} - check them, then Save.", C["green"])
 
-    def save_as_new(self):
-        """Save what's on the form as a NEW Rig Setting; the one you started from stays as it was."""
-        if self.sel is None or self.sel >= len(self.work):
+    def _same(self, key, mine, radio):
+        return mine == radio or (key == "MODE" and mine == SSB_BY_BAND and radio in ("LSB", "USB"))
+
+    def _show_common(self, sel, vals):
+        """Download from Rig on My Defaults: the radio's values in the green column (amber where they differ from
+        this Rig Setting), then ask before anything in RigPanel changes."""
+        if sel != self.sel:
             return
-        i, orig = self.sel, json.loads(json.dumps(self.work[self.sel]))
-        name = self.name_var.get().strip()
-        if not name or name.lower() == orig["name"].lower():
-            self.name_var.set(self._unique(f"{orig['name']} copy"))
-        self.work.insert(i + 1, dict(orig))
-        self.sel = i + 1
+        vals = dict(vals)
+        if "WIDTH1" in self.cells and "WIDTH" in vals:      # the width read is that of the filter in use
+            n = str(vals.get("FILTER") or "FIL1")[-1]
+            vals[f"WIDTH{n if n in '123' else '1'}"] = vals.pop("WIDTH")
+        self.c_radio_vals = vals
+        self.dl_vals = vals
+        diffs = []
+        data_only = self._data_only()
+        for key, lbl in self.c_radio_lbls.items():
+            v = vals.get(key)
+            if key in data_only:
+                lbl.config(text=self._grey_text(key), fg=C["dim"])
+                continue
+            if v is None:
+                lbl.config(text="", fg=C["dim"])
+                continue
+            same = self._same(key, self.cells[key].get(), v) or (self._is_kind() and key in ("MODE",) + self._leave())
+            lbl.config(text=v, fg=C["green"] if same else C["amber"])
+            if not same:
+                diffs.append(key)
+        self.dl_diffs = diffs
+        name = self._sel_name() or "this"
+        if not diffs:
+            self._hide_take()
+            return self.say(f"The radio matches your {name.upper()} settings - nothing to take.", C["green"])
+        self._show_take(f"\u26a0  Radio now is shown on the right. Amber = different from your {name} settings.")
+        self.say("Or click one value to take just that one.", C["dim"])
+
+    def _show_take(self, text):
+        self.dl_banner.config(text=text)
+        if not self.dl_banner.winfo_ismapped():
+            self.dl_banner.pack(fill="x", pady=(0, 6), before=self.common_f if self.view != "all" else self.all_f)
+        if not self.take_btn.winfo_ismapped():
+            self.take_btn.pack(side="left", padx=(8, 0), before=self.status)
+            self.keep_btn.pack(side="left", padx=(6, 0), before=self.status)
+
+    def _hide_take(self):
+        for w in (self.dl_banner, self.take_btn, self.keep_btn):
+            w.pack_forget()
+
+    def take_radio(self):
+        name = self._sel_name() or "this"
+        vals = getattr(self, "dl_vals", {})
+        diffs = [k for k in getattr(self, "dl_diffs", []) if vals.get(k) is not None]
+        for key in diffs:
+            self.cells[key].set(vals[key])
+        self._hide_take()
+        if self.save(apply=False):                  # the values came from the radio - nothing to send
+            self._recolor_common()
+            for key in diffs:
+                if key in self.radio_lbls:
+                    self.radio_lbls[key].config(fg=C["green"])
+            blanks = self._blanks()
+            if blanks:
+                self.say(f"{len(diffs)} taken and saved - pick a value for the {len(blanks)} row(s) in red "
+                         f"(the radio doesn't report them).", C["amber"])
+            else:
+                self.say(f"Your {name} settings now match the radio ({len(diffs)} taken) and are saved.", C["green"])
+
+    def keep_mine(self):
+        self._hide_take()
+        self.say("Ignored the rig's values - nothing changed." + (" You have edits - Save to keep them." if self.dirty else ""),
+                 C["amber"] if self.dirty else C["dim"])
+
+    def _is_kind(self):
+        """Voice / Data / CW: their Mode is chosen by their MODE-row button, never taken from the radio."""
+        n = (self._sel_name() or "").strip().lower()
+        return n in {k.lower() for k in self.app.KIND_NAMES.values()}
+
+    def _kind_key(self):
+        n = (self._sel_name() or "").strip().lower()
+        return next((k for k, v in self.app.KIND_NAMES.items() if v.lower() == n), None)
+
+    def _data_only(self):
+        """Rows this Voice / Data / CW setting never stores or sends, shown greyed: in Voice / CW Data's audio rows
+        (11-26h), in Data ATT (the main-screen button, 11-27d)."""
+        kind = self._kind_key()
+        keys = DATA_ONLY if kind in ("voice", "cw") else ()
+        return tuple(k for k in keys + KIND_FREE.get(kind, ()) if k in self.cells)
+
+    @staticmethod
+    def _grey_text(key):
+        return "set in Data" if key in DATA_ONLY else "main screen"
+
+    def _leave(self):
+        return KIND_LEAVE + self._data_only()
+
+    def _blanks(self):
+        """Voice / Data / CW: My Defaults rows still without a value (11-26d)."""
+        if not self._is_kind():
+            return []
+        return [k for k in getattr(self, "c_combos", {}) if k not in self._leave() and self.cells[k].get() in ("", SKIP)]
+
+    def _kind_choices(self):
+        """Voice / Data / CW have a real value in every My Defaults row - no "leave it alone" (11-26d)."""
+        kind = self._is_kind()
+        if hasattr(self, "skip_hint"):
+            self.skip_hint.config(text="Every row needs a value" if kind else f"{SKIP} = leave it alone")
+        data_only = self._data_only()
+        for key, cb in getattr(self, "c_combos", {}).items():
+            vals = list(macro_choices(key, self.app))
+            cb.configure(values=[v for v in vals if v != SKIP] if kind and key not in self._leave() else vals,
+                         state="disabled" if key in data_only else cb.base_state)
+            if key in data_only:
+                self.c_name_lbls[key].config(fg=C["dim"])
+
+    def _recolor_common(self):
+        blanks = set(self._blanks())
+        data_only = self._data_only()
+        for key, nl in getattr(self, "c_name_lbls", {}).items():   # red = still needs a value
+            nl.config(fg=C["red"] if key in blanks else C["dim"] if key in data_only else nl.base_fg)
+            rl = self.c_radio_lbls[key]
+            if key in blanks and self.c_radio_vals.get(key) is None:
+                rl.config(text="pick a value", fg=C["red"])
+            elif rl.cget("text") == "pick a value":
+                rl.config(text="")
+        for key, lbl in getattr(self, "c_radio_lbls", {}).items():
+            if key in data_only:
+                lbl.config(text=self._grey_text(key), fg=C["dim"])
+                continue
+            v = self.c_radio_vals.get(key)
+            if v is not None:
+                same = self._same(key, self.cells[key].get(), v) or (self._is_kind() and key in ("MODE",) + self._leave())
+                lbl.config(fg=C["green"] if same else C["amber"])
+
+    def _copy_common(self, key):
+        if key in self._data_only():
+            return self.say(f"{item_label(key)} is part of your Data settings - set it in Data." if key in DATA_ONLY
+                            else f"{item_label(key)}: use the main-screen button - {self._sel_name()} leaves it alone.", C["dim"])
+        v = self.c_radio_vals.get(key)
+        if v is None:
+            return self.say("Click Download from Rig first.", C["amber"])
+        self.cells[key].set(v)
+        self.c_radio_lbls[key].config(fg=C["green"])
+        self.say(f"{item_label(key)} = {v} copied into this Rig Setting - Save to keep it.", C["green"])
+
+    def _sel_name(self):
+        return self.work[self.sel]["name"] if self.sel is not None and self.sel < len(self.work) else None
+
+    def save(self, apply=True):
+        """Save in RigPanel. 11-27c: Saving the Voice / Data / CW setting of the mode the radio is in also puts it on
+        the radio (only what differs) - your new defaults take effect at once. Other Rig Settings: Upload to Rig."""
         err = self._commit()
+        if not err and self._pamp_att_both():
+            err = "P.AMP and ATT can't both be on (IC-7300) - set one to OFF, then Save."
         if err:
-            del self.work[i + 1]
-            self.sel = i
-            return self.say(err, C["red"])
-        self.work[i] = orig                       # the original keeps its old values
+            self.say(err, C["red"])
+            messagebox.showwarning("Not saved", f"Not saved.\n\n{err}", parent=self)   # can't be missed (11-27b)
+            return False
         self.app.save_macro_list(self.work)
         self.dirty = False
-        self._refresh_list(i + 1)
-        self.say(f"Saved as new: '{self.work[i + 1]['name']}' ('{orig['name']}' is unchanged).", C["green"])
-
-    def defaults(self):
-        if self.confirm != ("defaults",):
-            self.confirm = ("defaults",)
-            return self.say("Click Defaults again to replace ALL Rig Settings with the starting set.", C["amber"])
-        self.confirm = None
-        self.work = [json.loads(json.dumps(m)) for m in MACROS.defaults]
-        self.dirty = True
-        self.sel = None
-        self._refresh_list(0)
-        self.say("Defaults loaded - Save to keep them.")
-
-    def save(self):
-        """One button (11-16e): save, and send it to the radio when it's the Rig Setting in use - Voice / Data /
-        CW for the mode you're in, or one whose button was green. Others wait for their button."""
-        err = self._commit()
-        if err:
-            return self.say(err, C["red"])
-        app = self.app
-        name = self.work[self.sel]["name"] if self.sel is not None and self.sel < len(self.work) else None
-        old = app._find_macro(name) if name else None
-        kind = next((k for k, n in app.KIND_NAMES.items() if name and n.lower() == name.strip().lower()), None)
-        in_use = bool(name and app.connected and (
-            (kind is not None and app.mode and memory_kind(app.mode) == kind)
-            or (kind is None and old is not None and app._macro_matches(name))))
-        app.save_macro_list(self.work)
-        self.dirty = False
         self._refresh_list(self.sel or 0)
-        if in_use:
-            self.say(f"Saved - '{name}' is in use, sending it to the radio...", C["green"])
-            app.run_macro(name, only_changed=True)
-        elif kind is not None:
-            self.say(f"Saved - used the next time you click {name} on the MODE row.", C["green"])
-        elif name:
-            self.say(f"Saved - used the next time you click its '{name}' button.", C["green"])
+        name = self._sel_name()
+        blanks = self._blanks()
+        app = self.app
+        kind = self._kind_key()
+        here = memory_kind(app.mode) if app.mode else None
+        if apply and kind is not None and kind == here and app.connected:
+            try:
+                n = len(app._only_changed(name, app._macro_steps(name)))
+            except ValueError:
+                n = 0
+            if n:
+                app.run_macro(name, only_changed=True)     # empty rows are simply not sent (11-27f)
+                msg = f"Saved - your new {name} defaults are going on the radio ({n} setting(s))."
+            else:
+                msg = f"Saved - the radio already has your new {name} defaults."
+            if blanks:
+                msg += f" Still empty: {', '.join(item_label(k) for k in blanks[:2])}" + \
+                       (f" and {len(blanks) - 2} more" if len(blanks) > 2 else "") + "."
+            self.say(msg, C["amber"] if blanks else C["green"])
+            return True
+        if blanks:
+            self.say(f"Saved - {len(blanks)} row(s) in red still need a value (Download from Rig fills them).", C["amber"])
+        elif kind is not None and kind != here:
+            self.say(f"Saved. The radio is in {app.KIND_NAMES.get(here, app.mode or '?')} - your {name} defaults go on "
+                     f"when you switch to {name}.", C["green"])
         else:
-            self.say("Saved.", C["green"])
+            self.say(f"Saved in RigPanel - Upload to Rig sends '{name}' to the radio." if name else "Saved.", C["green"])
+        return True
+
+    def upload(self):
+        """Save, then - after "are you sure" - send this Rig Setting to the radio, only what differs. Voice / Data /
+        CW switch the radio to that mode first (like their MODE-row button)."""
+        if not self.save(apply=False):
+            return
+        app, name = self.app, self._sel_name()
+        if not name:
+            return
+        if not app.connected:
+            return self.say("Not connected to flrig - nothing sent.", C["red"])
+        kind = next((k for k, n in app.KIND_NAMES.items() if n.lower() == name.strip().lower()), None)
+        here = memory_kind(app.mode) if app.mode else None
+        try:
+            steps = app._macro_steps(name)
+        except ValueError:
+            return
+        switch = kind is not None and kind != here
+        n = len(steps) if switch else len(app._only_changed(name, steps))
+        if n == 0 and not switch:
+            return self.say(f"The radio already matches '{name}' - nothing to send.", C["green"])
+        what = f"your {name.upper()} settings" if kind else f"the Rig Setting '{name}'"
+        msg = f"Upload {what} to your rig?\n\n"
+        if switch:
+            msg += f"The radio is in {app.KIND_NAMES.get(here, app.mode or '?')} now - it will switch to {name}.\n"
+        msg += f"Up to {n} setting(s) on the radio will change.\n\nAre you sure you want to make changes to your rig?"
+        if not messagebox.askyesno(f"Upload {name} to Rig", msg, parent=self):
+            return self.say("Nothing sent.", C["dim"])
+        if switch:
+            app.set_voice_data(kind)
+        else:
+            app.run_macro(name, only_changed=True)
+        self.say(f"Uploading '{name}' to the radio...", C["green"])
 
     def close(self):
+        """Unsaved changes: ask Save new settings? Yes = save and close, No = close without saving, Cancel = stay (11-26f)."""
         self._commit()
-        if self.dirty and self.confirm != ("close",):
-            self.confirm = ("close",)
-            return self.say("You have unsaved changes - Save, or click Close again to discard them.", C["amber"])
+        if self.dirty:
+            name = self._sel_name()
+            what = f'You changed "{name}" but didn\'t save it.' if name else "You have changes that aren't saved."
+            ans = messagebox.askyesnocancel("Save new settings?", f"{what}\n\nYes = save, then close\n"
+                                            "No = close without saving\nCancel = keep the editor open", parent=self)
+            if ans is None:
+                return self.say("Still open - nothing lost.", C["dim"])
+            if ans and not self.save():
+                return                                              # save refused (message shown) - stay open
         try:
             self.app.cfg["rs_geom"] = self.geometry()                  # size and place, for next time
         except tk.TclError:

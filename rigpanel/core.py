@@ -38,8 +38,8 @@ except ImportError:
 # Config / look
 # --------------------------------------------------------------------------
 APP_NAME = "RigPanel"
-APP_VERSION = "1.4.4"
-APP_BUILD = "2026-11-16j"     # bump on every release (YYYY-MM-DD + letter)
+APP_VERSION = "1.4.5"
+APP_BUILD = "2026-11-28e"     # bump on every release (YYYY-MM-DD + letter)
 
 def _data_dir():
     """Per-user folder for settings and the debug log (always writable, even when the app
@@ -86,6 +86,7 @@ DEFAULT_CONFIG = {
     "lv_scale": 1.0,           # mini levels: size
     "lv_smeter": True,         # mini levels: S-METER row on top (28a)
     "custom_rigs": [],         # "Add my radio": [{name, match, family icom/yaesu/flrig, civ}] (11-14c)
+    "start_defaults": True,    # Settings ▾ > Start with Default Settings (11-25b)
     "ctrl_tap": True,          # tap Ctrl alone (any program): RigPanel forward / back (11-09b)
     "add_radio_asked": [],     # radio names flrig reported that Add my radio was already shown for (11-14g)
     "wf_show": False,          # waterfall panel on the main window (off = smaller window)
@@ -198,7 +199,6 @@ BANDS = [
 ]
 
 DATA_UPPER = ["USB-D", "DATA-U", "D-U", "PKT-U", "USB-D1", "DATA-USB", "USER-U"]
-DATA_LOWER = ["LSB-D", "DATA-L", "D-L", "PKT-L", "LSB-D1", "DATA-LSB", "USER-L"]
 
 
 DEBUG_LOG = os.path.join(DATA_DIR, "rigpanel_debug.log")
@@ -257,7 +257,6 @@ def load_config():
 # settings are loaded from another PC's file or from "my default".
 PC_KEYS = ("host", "port", "rig", "civ_addr", "audio_device", "mini_pos", "lv_pos", "mini_scale",
            "lv_scale", "wf_float_geom", "rs_geom")
-MY_DEFAULT_PATH = os.path.join(DATA_DIR, "my_default.json")
 BACKUP_PATH = os.path.join(DATA_DIR, "settings_before_load.json")
 
 

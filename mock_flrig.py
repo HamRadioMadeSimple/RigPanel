@@ -117,6 +117,10 @@ class Quiet(SimpleXMLRPCRequestHandler):
         pass
 
 
+ONLY = {}       # --only (radio check tests)
+SHORT_READS = False   # --ft450
+
+
 class MockRig:
     def __init__(self, rig, ignore_rfgain=False, real891=False, flrig212=False):
         self.real891 = real891
@@ -285,6 +289,10 @@ class MockRig:
         b = [int(t, 16) for t in re.findall(r"x([0-9A-Fa-f]{2})", s)]
         body = b[4:-1]
         echo = " ".join("x%02X" % v for v in b)
+        for pre, ok in ONLY.items():              # --only: a radio that lacks a command or some of its values
+            cmd = [int(pre[i:i + 2], 16) for i in range(0, len(pre), 2)]
+            if body[:len(cmd)] == cmd and (ok is None or (len(body) > len(cmd) and body[len(cmd)] not in ok)):
+                return echo + " xFE xFE xE0 x94 xFA xFD"
         if tuple(body[:2]) == (0x14, 0x02):       # RF gain, 2-byte BCD 0000-0255
             bcd = lambda x: (x >> 4) * 10 + (x & 15)
             if len(body) > 2:
@@ -341,6 +349,16 @@ class MockRig:
         return echo + " xFE xFE xE0 x94 xFA xFD"
 
     def _yaesu(self, s):
+        if SHORT_READS:                           # --ft450: reads are "GT;", "GT0;" is unknown
+            if s in ("GT;", "PA;", "RA;", "NB;", "NR;"):
+                s = s[:2] + "0;"
+            elif s in ("GT0;", "PA0;", "RA0;", "NB0;", "NR0;"):
+                return "?;"
+        for pre, ok in ONLY.items():              # --only: "?;" for a missing command / value
+            if s.startswith(pre):
+                arg = s[len(pre):].rstrip(";")
+                if ok is None or (arg and int(arg) not in ok):
+                    return "?;"
         if s.startswith("EX") and len(s) >= 7:  # menu items: EX + 4-digit menu + value
             code, arg = s[2:6], s[6:].rstrip(";")
             if code not in EX_DIGITS:
@@ -445,7 +463,17 @@ def main():
                     help="every raw CAT command takes this long (a slow serial link, e.g. 0.4)")
     ap.add_argument("--flrig212", action="store_true",
                     help="raw CAT like flrig 2.0.12: strict no-space hex in, ' HH' hex out with bytes > 0x7F as FF")
+    ap.add_argument("--only", default="", metavar="SPEC",
+                    help="radio check tests: CMD=v/v/v,CMD= (no values = command unknown). Yaesu CMD like RA0, "
+                         "Icom CMD in hex like 11 or 1640, values hex for Icom")
+    ap.add_argument("--ft450", action="store_true", help="FT-450 style reads (GT; not GT0;)")
     a = ap.parse_args()
+    global SHORT_READS
+    SHORT_READS = a.ft450
+    for part in filter(None, a.only.split(",")):
+        k, _, vals = part.partition("=")
+        base = 16 if not k[:1].isalpha() else 10
+        ONLY[k] = {int(v, base) for v in vals.split("/")} if vals else None
     global XCVR_NAME
     XCVR_NAME = a.xcvr
     rig = MockRig(a.rig, a.ignore_rfgain, a.real891, a.flrig212)

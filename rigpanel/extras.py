@@ -304,6 +304,10 @@ class Extras:
                 tk.Label(row, text=f"{r['name']}  -  {RIG_FAMILIES.get(r.get('family'), '?')}{civ}", bg=C["panel"],
                          fg=C["fg"], font=(FONT.ui, 9)).pack(side="left")
                 FlatButton(row, "Remove", command=lambda n=r["name"]: remove(n), font=(FONT.ui, 8, "bold")).pack(side="right")
+                if r.get("family") in ("icom", "yaesu"):
+                    done = " (checked)" if r.get("check") else ""
+                    FlatButton(row, "Check my radio" + done, command=lambda n=r["name"]: self.run_radio_check(n),
+                               font=(FONT.ui, 8, "bold")).pack(side="right", padx=4)
 
         def changed():
             self.rig_combo["values"] = self.rig_combo_values()
@@ -335,19 +339,190 @@ class Extras:
                 except ValueError:
                     msg.config(text="CI-V address: two hex digits, e.g. A4.", fg=C["red"])
                     return
+            old = self._custom_rig(n) or {}
             rigs = [r for r in self.cfg.get("custom_rigs", []) if r.get("name") != n]
-            rigs.append({"name": n, "match": m or n, "family": fam, "civ": civ if fam == "icom" else ""})
+            new = {"name": n, "match": m or n, "family": fam, "civ": civ if fam == "icom" else ""}
+            if old.get("check") and old.get("family") == fam and old.get("civ", "") == new["civ"]:
+                new["check"] = old["check"]               # same radio set-up: the check still holds
+            rigs.append(new)
             self.cfg["custom_rigs"] = rigs
             changed()
-            msg.config(text=f"{n} saved - it's in the Rig list and picked automatically when flrig reports '{m or n}'.",
-                       fg=C["dim"])
+            more = ("\nConnect to it, then click Check my radio to test its RECEIVE / FILTERS buttons."
+                    if fam in ("icom", "yaesu") and not new.get("check") else "")
+            msg.config(text=f"{n} saved - it's in the Rig list and picked automatically when flrig reports '{m or n}'."
+                       + more, fg=C["dim"])
             self.log(f"Added radio {n} ({RIG_FAMILIES[fam]})")
 
         bf = tk.Frame(w, bg=C["panel"])
         bf.grid(row=8, column=0, columnspan=2, sticky="w", padx=14, pady=(8, 2))
         FlatButton(bf, "Save", command=save, font=(FONT.ui, 10, "bold"), base=C["go"], base_fg=C["go_fg"]).pack(side="left")
         FlatButton(bf, "Close", command=w.destroy, font=(FONT.ui, 10, "bold")).pack(side="left", padx=(8, 0))
+        self._add_radio_list = show_list
         show_list()
+
+    # ---------------- Check my radio (11-28a) ----------------
+    def _custom_rig(self, name):
+        """The Add my radio entry called name, or None."""
+        return next((r for r in self.cfg.get("custom_rigs", []) if r.get("name") == name), None)
+
+    def _check_saved(self):
+        """A check was stored or removed: save, rebuild the buttons, refresh an open Add my radio list."""
+        save_config(self.cfg)
+        self._apply_profile()
+        if callable(getattr(self, "_add_radio_list", None)):
+            try:
+                self._add_radio_list()
+            except tk.TclError:
+                pass                                    # Add my radio was closed
+
+    # 11-28c: other radios are community-supported - reports go to Discussions > Radio reports (owners help each
+    # other), not to the author's Issues
+    GITHUB_DISCUSS = "https://github.com/HamRadioMadeSimple/RigPanel/discussions/new"
+
+    def check_my_radio_menu(self):
+        """Settings > Check my radio...: the added radio RigPanel is connected to."""
+        prof = self.profile
+        if not getattr(prof, "FAMILY", None):
+            messagebox.showinfo("Check my radio",
+                                "Check my radio is for radios added with Settings > Add my radio (Icom or Yaesu).\n\n"
+                                "Connect to that radio first. The IC-7300 and FT-891 are built in and need no check.",
+                                parent=self.root)
+            return
+        self.run_radio_check(prof.name)
+
+    def run_radio_check(self, name):
+        rig = self._custom_rig(name)
+        prof = self.profile
+        if rig is None:
+            return
+        if not self.connected or getattr(prof, "name", None) != name or not getattr(prof, "FAMILY", None):
+            messagebox.showinfo("Check my radio",
+                                f"Connect to your {name} first (flrig running with the radio on, Rig = Auto-detect or "
+                                f"{name}), then click Check my radio again.", parent=self.root)
+            return
+        if not messagebox.askokcancel(
+                "Check my radio",
+                f"RigPanel will try each RECEIVE / FILTERS button on your {name} (AGC, preamp, ATT, NB, NR, notch, BKIN...), "
+                "read the radio back and put every setting back as it was.\n\n"
+                "It never transmits. Leave the radio on receive and don't touch it - about 30 seconds.\n\n"
+                "Buttons your radio doesn't take are then hidden, and only the steps it takes are shown.",
+                parent=self.root):
+            return
+        fresh = (GenericIcomProfile(name, prof.addr) if rig.get("family") == "icom" else GenericYaesuProfile(name))
+        self.check_name, self.check_family = name, rig.get("family")
+        self._check_window(name)
+        self.worker.submit(lambda w: w.check_radio(fresh))
+
+    def _check_window(self, name):
+        w = getattr(self, "check_win", None)
+        if w is not None and w.winfo_exists():
+            w.destroy()
+        w = self.check_win = tk.Toplevel(self.root)
+        w.title(f"Check my radio - {name}")
+        w.configure(bg=C["panel"])
+        w.transient(self.root)
+        tk.Label(w, text="CHECK MY RADIO", bg=C["panel"], fg=C["title"], font=(FONT.ui, 13, "bold")).pack(
+            anchor="w", padx=14, pady=(12, 2))
+        self.check_msg = tk.Label(w, text="Starting...", bg=C["panel"], fg=C["amber"], font=(FONT.ui, 10, "bold"),
+                                  justify="left", anchor="w")
+        self.check_msg.pack(anchor="w", padx=14)
+        self.check_txt = tk.Text(w, width=74, height=14, bg=C["field"], fg=C["fg"], font=(FONT.mono, 10),
+                                 relief="flat", wrap="word")
+        self.check_txt.pack(fill="both", expand=True, padx=14, pady=8)
+        self.check_txt.tag_configure("ok", foreground=C["green"])
+        self.check_txt.tag_configure("part", foreground=C["amber"])
+        self.check_txt.tag_configure("bad", foreground=C["red"])
+        bf = self.check_btns = tk.Frame(w, bg=C["panel"])
+        bf.pack(fill="x", padx=14, pady=(0, 12))
+        FlatButton(bf, "Close", command=w.destroy, font=(FONT.ui, 10, "bold")).pack(side="right")
+
+    def _radio_check_msg(self, data):
+        what, info = data
+        w = getattr(self, "check_win", None)
+        if what == "progress":
+            if w is not None and w.winfo_exists():
+                self.check_msg.config(text=info)
+            return
+        rows = info["rows"]
+        hide = [r["key"] for r in rows if r["result"] in ("no answer", "not taken")]
+        opts = {r["key"]: [[lab, v] for lab, v in r["kept"]] for r in rows if r["result"] in ("works", "partly")
+                and r["key"] not in ("filter",)}
+        rig = self._custom_rig(self.check_name)
+        if rig is not None:
+            rig["check"] = {"hide": hide, "options": opts, "date": time.strftime("%Y-%m-%d"),
+                            "build": APP_BUILD, "reads": {r["key"]: r["read"] for r in rows if r.get("read")}}
+            self._check_saved()
+        self.check_report = self._check_report(info)
+        self.log(f"Check my radio ({self.check_name}): {sum(r['result'] == 'works' for r in rows)} work, "
+                 f"{sum(r['result'] == 'partly' for r in rows)} partly, {len(hide)} hidden")
+        if w is None or not w.winfo_exists():
+            return
+        self.check_msg.config(text="Done - the main window now shows only what your radio takes." +
+                              ("" if info.get("restored", True) else "\nSome settings may not be back as they were - "
+                                                                    "check AGC / preamp / ATT on the main screen."),
+                              fg=C["green"] if info.get("restored", True) else C["amber"])
+        t = self.check_txt
+        t.delete("1.0", "end")
+        for r in rows:
+            if r["result"] == "works":
+                t.insert("end", f"\u2714 {r['label']}: works", "ok")
+                if len(r["kept"]) > 2 or r["key"] in ("agc", "att", "preamp"):
+                    t.insert("end", "  (" + ", ".join(lab for lab, _ in r["kept"]) + ")", "ok")
+            elif r["result"] == "partly":
+                t.insert("end", f"\u25d0 {r['label']}: works with " + ", ".join(lab for lab, _ in r["kept"]), "part")
+                t.insert("end", "  (not taken: " + ", ".join(lab for lab, _ in r["not"]) + ")", "part")
+            else:
+                t.insert("end", f"\u2716 {r['label']}: {r['result']} - button hidden", "bad")
+            t.insert("end", "\n")
+        t.insert("end", "\nRigPanel's author tests the IC-7300 and FT-891 only - other radios are supported by their "
+                        "owners. Share with other owners copies this report and opens a new post in Discussions > "
+                        "Radio reports on GitHub (free account) - paste it there.")
+        t.config(state="disabled")
+        bf = self.check_btns
+        FlatButton(bf, "Share with other owners", command=self._check_to_github, font=(FONT.ui, 10, "bold"),
+                   base=C["go"], base_fg=C["go_fg"]).pack(side="left")
+        FlatButton(bf, "Copy report", command=self._check_copy, font=(FONT.ui, 10, "bold")).pack(side="left", padx=6)
+        FlatButton(bf, "Show all buttons again", command=self._check_undo, font=(FONT.ui, 10, "bold")).pack(side="left")
+
+    def _check_report(self, info):
+        rig = self._custom_rig(self.check_name) or {}
+        lines = ["RigPanel radio check",
+                 f"Radio: {self.check_name} (flrig calls it '{self.xcvr}'), family {self.check_family}"
+                 + (f", CI-V {rig.get('civ')}" if rig.get("civ") else ""),
+                 f"RigPanel {APP_VERSION} build {APP_BUILD}, {info.get('flrig') or 'flrig ?'}, "
+                 f"{platform.system()} {platform.release()}", ""]
+        for r in info["rows"]:
+            res = r["result"]
+            if r["kept"]:
+                res += " - takes " + ", ".join(lab for lab, _ in r["kept"])
+            if r["not"]:
+                res += "; not taken: " + ", ".join(lab for lab, _ in r["not"])
+            lines.append(f"{r['label']} ({r['key']}): {res}" + (f" [read with {r['read']}]" if r.get("read") else ""))
+        if not info.get("restored", True):
+            lines.append("Note: some settings did not read back as before after the check.")
+        return "\n".join(lines)
+
+    def _check_copy(self):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.check_report)
+        self.check_msg.config(text="Report copied - paste it into a GitHub issue or an email.", fg=C["green"])
+
+    def _check_to_github(self):
+        import urllib.parse
+        import webbrowser
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.check_report)        # pasting always works, prefilled or not
+        q = urllib.parse.urlencode({"category": "radio-reports", "title": f"{self.check_name} - radio check",
+                                    "body": self.check_report + "\n\nOn the air (what worked, what didn't):\n"})
+        webbrowser.open(f"{self.GITHUB_DISCUSS}?{q}")
+        self.check_msg.config(text="Report copied. GitHub opened in your browser: sign in, paste the report if the post\n"
+                                   "is empty, then click Start discussion.", fg=C["green"])
+
+    def _check_undo(self):
+        rig = self._custom_rig(self.check_name)
+        if rig is not None and rig.pop("check", None) is not None:
+            self._check_saved()
+        self.check_msg.config(text="All buttons are back. Click Check my radio again any time.", fg=C["dim"])
 
     def set_ctrl_tap(self, on):
         """Settings menu: Tap Ctrl to bring RigPanel forward - on / off."""
@@ -501,7 +676,7 @@ class Extras:
         self.worker.submit(lambda w: w.clar(on=turn_on, hz=hz))
 
     def _on_clar(self, data):
-        (on, hz), sent_on, sent_hz = data
+        (on, hz), _sent_on, _sent_hz = data
         if not self._recent("clar"):
             if on is not None:
                 self.clar_on = on

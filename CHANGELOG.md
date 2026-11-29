@@ -1,5 +1,138 @@
 # Changelog
 
+## 1.4.5 - release summary (build 2026-11-28e)
+Edit Rig Settings is now one clear, safe workflow: **Download from Rig -> look (green = same, amber = different)
+-> Take radio's values / Ignore Rig / click one value -> Save**.
+- Views **My Defaults | Radio Menus**. My Defaults scrolls and has a green **Radio now** column; each Radio Menus
+  group shows in full (My Defaults settings in gold) and Download from Rig works there too.
+- **Save** stores your new Voice / Data / CW defaults and, for the mode the radio is in, puts them on the radio at
+  once. **Upload to Rig** (red, asks first) for ANTENNA settings or another mode. Closing with unsaved changes
+  asks **Save new settings?**. A refused Save is a pop-up.
+- Removed: Save as new, Starting set, Clear all, restore points.
+- **Start with Default Settings** (Settings menu, on by default).
+- RECEIVE / FILTERS complete in Rig Settings: IC-7300 P.AMP / ATT, FT-891 AGC / IPO / ATT. IC-7300 P.AMP and ATT
+  can't both be on (editor, saved settings and the receive memory all follow the radio's rule).
+- Voice / Data / CW need a value in every row (red "pick a value"); Data's audio rows belong to Data only; Data
+  leaves ATT to the main-screen button.
+- **Check my radio** (Settings menu): for radios added with Add my radio - tests the RECEIVE / FILTERS buttons,
+  hides the ones the radio doesn't take, shows only its own steps. Never transmits, puts everything back.
+- **Other radios are community-supported**: Share with other owners posts the result in GitHub Discussions >
+  Radio reports; owner-kept list `docs/RADIOS.md`; new guide **Add Your Radio** (PDF in docs/).
+- Main screen: the tuner in / out button is gone (TUNE switches the tuner in); PROC switched on the main screen
+  shows in the Default Settings note, level drop-downs don't.
+
+## 1.4.5 - builds 2026-11-28a to 28e
+- **28e** clean-up: removed dead code - restore-point functions (menu items went in 25a), the tuner in / out
+  controls (no button since 27k, but still read on every poll), `voice_sideband`, `DATA_LOWER`, `MY_DEFAULT_PATH`,
+  "Read this group" button, unused attributes; one helper each for the Add my radio entry lookup and saving a check.
+  pyflakes / vulture / pylint duplicate-code clean; full suite passes.
+- **28d**: plainer words - "receive buttons" is now **RECEIVE / FILTERS buttons** (the panel's name, defined with a
+  picture in the Add Your Radio guide); radio list status "Expected" is now **Should work (untested)**.
+- **28c**: other radios are **community-supported**. Check my radio's **Share with other owners** copies the report
+  and opens a post in GitHub **Discussions > Radio reports** (was: a new issue). Discussion form
+  `.github/DISCUSSION_TEMPLATE/radio-reports.yml` replaces the issue form; owner-kept list `docs/RADIOS.md`;
+  CONTRIBUTING (share, update the list, fix it), README, Add Your Radio guide and User Guide say so.
+- **28b**: Check my radio also tries Icom ATT 10 dB (IC-9700 / IC-R8600 family). New guide
+  **RigPanel_Add_Your_Radio** (.docx + .pdf): add, check, report, and a table of radios - works / expected / not
+  known / doesn't (from the Yaesu CAT and Icom CI-V manuals). Its Word file is made by `tools/guide_src/make_guide.js`.
+- **28a Check my radio** (Settings ▾, and next to each Icom / Yaesu radio in Add my radio): tries every receive
+  button of an added radio, reads it back, puts everything back (never transmits). Buttons the radio doesn't take
+  are hidden; only the steps it takes are shown (e.g. ATT 6 / 12 / 18 dB, AMP1 / AMP2). **Report on GitHub** (28c: **Share with
+  other owners**) posts the report; **Copy report**; **Show all buttons again** undoes it. Saved with the radio
+  (`custom_rigs[].check`).
+- Checked against Yaesu's CAT manuals (FT-991A, FT-710, FTDX10, FTDX101, FTDX3000, FT-450): same commands; ATT
+  6/12/18 dB and AMP1/AMP2 named as each radio has them. FT-450 / 450D read without the "0" ("GT;") - the check
+  tries that form and remembers it (`check.reads`).
+- Practice radio: `--only` makes it refuse commands or values (radio check tests).
+
+## 1.4.5 - builds 2026-11-27a to 27l
+- **27l** Edit Rig Settings: each Radio Menus group shows all its items - the My Defaults ones in **gold**,
+  shown but changed on My Defaults (My Defaults comes first). **Download from Rig** in a group reads that group,
+  colours differences amber and offers Take radio's values / Ignore Rig. "Read this group" removed.
+- **27k**: tuner in / out button removed from the BAND row (both radios) - TUNE switches the tuner in anyway and
+  the ANTENNA row says which tuner is chosen.
+- **27j**: the BAND-row tuner button reads **Tuner In / Tuner Bypass** (was Tuner On / Off - looked like it
+  disagreed with the green External Tuner on the ANTENNA row).
+- **27i**: the main-screen level drop-downs (NB, DNR, PROC level...) never count as a change in the Default
+  Settings note.
+- **27h** (FT-891): PROC switched on / off on the main screen now show in the amber
+  "Changed from your Voice settings" note (they were compared with the value read at start-up).
+- **Version 1.4.5** (27g): renamed from 1.4.4; documents updated.
+- Save puts the new Voice / Data / CW defaults on the radio even when a row is still empty (27f; it waited
+  for every row, so P.AMP stayed as it was); empty rows are just not sent and the status line names them.
+- Data's greyed ATT row says "main screen" (27e; "main screen button" was cut off).
+- **Data leaves ATT to the main-screen button** (27d, both radios): the Data setting never stores, sends or
+  compares ATT - its row is greyed with "main screen" in the Radio now column, and "Changed from your
+  Data settings" never names ATT. (The IC-7300 keeps ATT per band and ATT turns the preamp off, so a saved ATT
+  in Data was undone or confusing.) Voice and CW keep ATT in their defaults.
+- **Save makes them your new defaults on the radio too** (27c): saving the Voice / Data / CW setting of the mode
+  the radio is in also puts it on the radio at once (only what differs, no question), so the amber "Changed from
+  your ... settings" note clears. Saving another mode's setting says it goes on when you switch to that mode;
+  other Rig Settings (ANTENNA...) and other modes can still be sent with Upload to Rig. Take radio's values only
+  saves (the values came from the radio).
+- **IC-7300: the Voice / Data / CW receive memory follows the P.AMP / ATT rule** (27c). "Separate settings for
+  Voice, Data and CW" remembered P.AMP1 and ATT 20 dB together, and put ATT back after the Voice setting ran -
+  the preamp dropped out and "Changed from your Voice settings: P.AMP, ATT" showed although "all settings applied
+  and confirmed". Now turning one on clears the other in the memory too, an old both-on memory keeps the preamp,
+  and the preamp is put back last.
+- **IC-7300 Rig Settings saved with P.AMP and ATT both on are repaired** (27b): the preamp is kept and ATT set to
+  OFF, once, when RigPanel loads them. Default Settings no longer puts ATT 20 dB back (dropping the preamp), and
+  "Changed from your Voice settings: ATT" no longer shows when the radio is on P.AMP1 / ATT OFF.
+- A Save that's refused (e.g. both on) now says so in a pop-up "Not saved", not only in the status line.
+- **Data's audio rows belong to Data only.** IC-7300 DATA MOD, USB MOD Level, ACC MOD Level, ACC/USB AF Output
+  Level and ACC/USB Output Select; FT-891 08-01 DATA MODE and 08-09 to 08-12 (DATA IN SELECT, PTT SELECT, OUT
+  LEVEL, BFO). In Voice and CW they're greyed with "set in Data" in the Radio now column: never stored, sent,
+  taken or counted as "Changed from your Voice settings", so switching to Voice can't change your FT8 / JS8
+  levels. Only the Data setting stores them (every row needs a value there). DATA OFF MOD stays in all three.
+- The IC-7300 "P.AMP and ATT are both on" note is no longer covered by "The radio is in Voice..." / "Editing ...".
+
+## 1.4.5 - builds 2026-11-26a to 26g
+- **IC-7300 P.AMP / ATT** (26g): the radio has one P.AMP/ATT key and can't have both on (ATT on turns the preamp
+  off), so a Rig Setting with both left a lasting amber "Changed from your Voice settings: P.AMP". Edit Rig
+  Settings now follows the radio: picking ATT 20 dB sets P.AMP to OFF, picking P.AMP1/2 sets ATT to OFF (the
+  status line says why). A Rig Setting saved with both on shows a red note and Save asks to set one to OFF.
+  FT-891 unchanged (IPO / AMP and ATT are separate there).
+- **Save new settings?** (26f): closing Edit Rig Settings (Close or the window's X) with unsaved changes asks
+  Yes = save, then close / No = close without saving / Cancel = stay open. (Was a status-line note and a second
+  click on Close, which threw the changes away.)
+- **Keep mine is now Ignore Rig** (26f), a blue button next to the amber Take radio's values: hides the Download
+  bar and leaves your settings as they are; if you made your own edits it reminds you to Save them.
+- **Clear all removed** (26e) - too easy to wipe a whole Rig Setting.
+- **Voice / Data / CW have a real value in every My Defaults row** (26d): no "leave it alone" for them, so the
+  page shows exactly what Default Settings puts on the radio. Rows still without a value are red ("pick a value");
+  Download from Rig + Take radio's values fills them. Other Rig Settings (ANTENNA...) keep "leave it alone".
+  FT-891 05-12 ATAS / 16-15 TUNER SELECT stay with the ANTENNA buttons: Voice / Data / CW never set or take them.
+- **Download from Rig shows first** (26b/26c): My Defaults has a green **Radio now** column (amber = differs from
+  this Rig Setting; click one to take just that value). After a Download an amber bar says "Radio now is shown on
+  the right. Amber = different from your Voice settings." with **Take radio's values** (copies the amber ones and
+  saves, RigPanel only) and **Keep mine** (now Ignore Rig, 26f). Warns if the radio is in another mode. Voice / Data / CW never take the
+  Mode from the radio. "Read all settings" removed; Radio Menus keeps "Read this group".
+- My Defaults **scrolls** (nothing cut off on a smaller screen).
+- Edit Rig Settings, best practice **Download from Rig -> change -> Save -> Upload to Rig** (26a): "Read from radio"
+  is now **Download from Rig**; **Save** stores in RigPanel only; new red **Upload to Rig** (names the Rig Setting,
+  e.g. "Upload Voice to Rig") asks "Are you sure you want to make changes to your rig?" (says if the radio will
+  switch mode and how many settings change), then sends only what differs. **Starting set removed.**
+- Edit Rig Settings opens on the Rig Setting of the mode the radio is in (Voice / Data / CW). In the list on the
+  left Voice / Data / CW are in the stored-frequency colours (blue / green / red); ANTENNA settings no longer blue.
+
+## 1.4.5 - builds 2026-11-25a to 25d
+- Edit Rig Settings: views renamed **My Defaults | Radio Menus** (were Common | All Menus), and each setting is in
+  one place only: My Defaults has mode, filters, widths, BKIN, the TX items and RECEIVE / FILTERS (blue); Radio
+  Menus has only the radio's other menu items by group.
+- **RECEIVE / FILTERS complete in Rig Settings:** IC-7300 **P.AMP** and **ATT** (next to AGC), FT-891 **AGC**,
+  **IPO / AMP** and **ATT** - so Default Settings covers the whole panel. In Edit Rig Settings they're in both views:
+  All Menus has an "AGC / P.AMP / ATT" row above the IP+ / NB / ... row (IC-7300 AGC was missing from All Menus),
+  Common shows the RECEIVE / FILTERS items in **blue**. Fix: IC-7300 AGC from a Rig Setting could be put back by
+  the Voice / Data / CW memory, and the main screen showed the old AGC until the next read.
+- **Start with Default Settings** (Settings ▾, on by default): a couple of seconds after connecting, RigPanel
+  sends the Voice / Data / CW Rig Setting of the mode the radio is in (only what differs). Untick it to start with
+  the radio as it is.
+- Edit Rig Settings: the filter row is in the main screen's order (IC-7300 IP+ / NB / NR / Notch / Auto Notch,
+  FT-891 NB / DNR / Notch / DNF). **Save as new removed** (Clone does the same); **Defaults** renamed
+  **Starting set**.
+- Settings ▾: "Save as my default" / "Return to my default" removed (Save / Load settings to a file covers
+  backups); only the Default Settings button uses the word "default" now.
+
 ## 1.4.4 - first release on GitHub (build 2026-11-16j)
 RigPanel is a one-screen control panel that works through flrig, so your digital apps keep sharing the radio.
 - **Tap Ctrl** alone in any program and RigPanel comes forward; tap again and it minimizes (can be turned off in Settings).
