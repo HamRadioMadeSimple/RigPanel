@@ -21,7 +21,7 @@ Issues are for problems with RigPanel itself on the IC-7300 / FT-891, or in part
 1. **Share** - run **Settings ▾ > Check my radio...** and click **Share with other owners**: it copies the
    report and opens a post in [Discussions > Radio reports](https://github.com/HamRadioMadeSimple/RigPanel/discussions/categories/radio-reports).
    Other owners of the same radio find it there.
-2. **Update the list** - change your radio's row in [docs/RADIOS.md](docs/RADIOS.md) (pencil icon on GitHub)
+2. **Update the list** - change your radio's row in [RADIOS.md](RADIOS.md) (pencil icon on GitHub)
    and open a pull request.
 3. **Fix it** - if your radio needs different values, they are in `rigpanel/radios.py`: `CHECK_OPTIONS`
    (the steps Check my radio tries), `GenericIcomProfile` / `GenericYaesuProfile` (commands), `CIV_DEFAULTS`

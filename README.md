@@ -73,7 +73,7 @@ meters go through flrig and work as well as flrig supports the radio. For the RE
 Check my radio...** once (about 30 s, never transmits, puts every setting back): RigPanel hides the buttons your
 radio doesn't take and shows only the steps it takes. **Share with other owners** posts the result in
 [Discussions > Radio reports](https://github.com/HamRadioMadeSimple/RigPanel/discussions/categories/radio-reports),
-where owners of the same radio help each other. Radio list: [docs/RADIOS.md](docs/RADIOS.md) ·
+where owners of the same radio help each other. Radio list: [RADIOS.md](RADIOS.md) ·
 how-to: [Add your radio](docs/RigPanel_Add_Your_Radio.pdf).
 
 ### Two station types - pick yours
@@ -144,10 +144,11 @@ tag is made. To build yourself:
 | `tests/` | `run_all.sh`: names check, whole-app regression and feature tests against the practice radio (needs a display; Xvfb on a server) |
 | `tools/` | Radio diagnostic scripts (read-only unless the name says *write*, and those put everything back) - useful for bug reports; `guide_src/` makes the Add Your Radio guide |
 | `examples/` | `KW3KW_settings.json`: a complete station (Rig Settings, frequencies, levels). Load with Settings > Load settings from a file (also on the Releases page) |
-| `docs/` | The guides (PDF): User Guide, Quick Start, Linux install and Add Your Radio; `RADIOS.md`, the radio list kept by owners |
+| `docs/` | The guides (PDF): User Guide, Quick Start, Linux install and Add Your Radio |
 | `images/` | Screenshots used on this page |
 | `dev/` | Developer notes: flrig compatibility and test setup |
 | `ARCHITECTURE.md` | How the program is built, for anyone working on the code |
+| `RADIOS.md` | Which radios work with RigPanel - kept up to date by their owners |
 
 ## Reporting problems
 

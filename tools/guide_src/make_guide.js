@@ -139,7 +139,7 @@ body.push(sp());
 body.push(bullet([b("Share with other owners"), t(" (in the Check my radio window) copies the report and opens a new post in the RigPanel "), b("Discussions > Radio reports"), t(" on GitHub. Sign in (a free account), paste the report if the post is empty, add a line about how it worked on the air, and click "), b("Start discussion"), t(".")]));
 body.push(bullet([b("Look first:"), t(" github.com/HamRadioMadeSimple/RigPanel/discussions - someone with your radio may already have posted tips.")]));
 body.push(bullet([b("Copy report"), t(" puts the report on the clipboard, for anywhere else (a club mailing list, a forum).")]));
-body.push(bullet([b("Keep the radio list current:"), t(" the list in section 6 is also on GitHub as docs/RADIOS.md. Owners update their radio's row there (pencil icon, then a pull request).")]));
+body.push(bullet([b("Keep the radio list current:"), t(" the list in section 6 is also on GitHub as RADIOS.md. Owners update their radio's row there (pencil icon, then a pull request).")]));
 body.push(bullet([b("Programmers:"), t(" if your radio needs different values, CONTRIBUTING.md says where they are in the code - send a pull request.")]));
 body.push(p([t("Issues on GitHub are only for problems with RigPanel itself on the IC-7300 / FT-891.")], { spacing: { before: 80, after: 120 } }));
 
@@ -147,7 +147,7 @@ body.push(h1("6. Radios: what works"));
 body.push(p([b("Every radio flrig supports: "), t("frequency, mode, bandwidth, VFOs, PTT, TUNE, RF power, mic gain, AF volume and the meters work through flrig - as well as flrig supports that radio.")]));
 body.push(p([t("The rest - the "), b("RECEIVE / FILTERS buttons"), t(" - is what differs from radio to radio, because RigPanel sends the radio's own commands for them. They are the buttons in the RECEIVE / FILTERS panel of the main window: AGC, preamp (P.AMP or IPO / AMP), ATT, NB, NR / DNR, Notch, Auto Notch / DNF, BKIN and the FIL1 / FIL2 / FIL3 filters.")]));
 body.push(...img("c08_plain.png", 300, "The RECEIVE / FILTERS buttons (an IC-705 after Check my radio)"));
-body.push(p([b("Should work (untested)"), t(" = the radio's CAT / CI-V manual has the same commands RigPanel sends, but nobody has tried it with RigPanel yet - run Check my radio and share the result. The up-to-date list, kept by owners, is docs/RADIOS.md on GitHub.")]));
+body.push(p([b("Should work (untested)"), t(" = the radio's CAT / CI-V manual has the same commands RigPanel sends, but nobody has tried it with RigPanel yet - run Check my radio and share the result. The up-to-date list, kept by owners, is RADIOS.md on GitHub.")]));
 body.push(table([2340, 2340, 2340, 2340], ["Works (tested)", "Should work (untested)", "Not known yet", "Doesn't work"], [
   [small("Tested on the air with RigPanel"), small("Same commands in the manual; Check my radio confirms"), small("Manual not checked; Check my radio finds out"), small("The radio has no such command")],
 ], [[GREEN_BG, BLUE_BG, AMBER_BG, RED_BG]]));
@@ -198,7 +198,7 @@ body.push(table(W, ["Radio", "Add as", "RECEIVE / FILTERS buttons", "Notes"], [
   [sb("Kenwood, Elecraft, Xiegu, FlexRadio, ..."), small("Other"), cell(no("no RECEIVE / FILTERS buttons in RigPanel")), small("Everything flrig does works: frequency, mode, bandwidth, PTT, TUNE, levels, meters")],
 ], [[RED_BG, null, RED_BG, null]]));
 body.push(sp());
-body.push(box([b("Your radio isn't in the table, or works differently? "), t("Run Check my radio, click Share with other owners, and update docs/RADIOS.md - that is how this table grows.")], AMBER_BG));
+body.push(box([b("Your radio isn't in the table, or works differently? "), t("Run Check my radio, click Share with other owners, and update RADIOS.md on GitHub - that is how this table grows.")], AMBER_BG));
 
 // ---------- document ----------
 const doc = new Document({

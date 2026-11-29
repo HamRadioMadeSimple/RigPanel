@@ -96,7 +96,7 @@ Entry points: `python -m rigpanel`, `run_rigpanel.py` (also the PyInstaller entr
 `rigpanel.sh`.
 
 Other files: `mock_flrig.py` (practice radio), `tests/regress.py`, `tools/` (radio diagnostic
-scripts), `examples/KW3KW_settings.json` (the operator's full station), `docs/` (PDF guides + `RADIOS.md`), `images/` (README
+scripts), `examples/KW3KW_settings.json` (the operator's full station), `docs/` (PDF guides only), `RADIOS.md` (radio list), `images/` (README
 screenshots), `dev/` (flrig compatibility notes), build/install
 scripts, icons.
 
@@ -605,7 +605,7 @@ the Rig or Theme box (blocked - it once switched an IC-7300 to the FT-891 profil
   Report: Copy / **Share with other owners** (11-28c: clipboard + `discussions/new?category=radio-reports&title&body`;
   other radios are community-supported), "Show all buttons again" removes `check`. Re-saving the
   radio keeps the check if family and CI-V are unchanged. Practice radio: `--only CMD=v/v,CMD=` refuses commands /
-  values. Discussion form `.github/DISCUSSION_TEMPLATE/radio-reports.yml`; radio list `docs/RADIOS.md`.
+  values. Discussion form `.github/DISCUSSION_TEMPLATE/radio-reports.yml`; radio list `RADIOS.md`.
   Yaesu reads that don't answer as `GT0;` are tried as `GT;` (FT-450 / 450D CAT manual); kept in `check.reads`,
   applied to `read_cmd`. Practice radio `--ft450` answers only the short reads.
 
@@ -678,7 +678,7 @@ Best practice in the UI: **Download from Rig -> look -> Take radio's values / Ig
   current); level drop-downs never count (`LEVEL_ITEMS` 0503 / PROCLV skipped in `_macro_diffs`).
 - **27j / 27k** Tuner in / out button removed (TUNE switches the tuner in); its `tuner` controls removed 28e.
 - **27l** Radio Menus groups show every item (My Defaults ones gold, disabled); Download from Rig works per group.
-- **28a-28d** Check my radio (§8.6); other radios community-supported (Discussions > Radio reports, `docs/RADIOS.md`);
+- **28a-28d** Check my radio (§8.6); other radios community-supported (Discussions > Radio reports, `RADIOS.md`);
   "RECEIVE / FILTERS buttons" and "Should work (untested)" as the words in the docs.
 - **28e** dead code removed (restore points, tuner controls, `voice_sideband`, `DATA_LOWER`, Read this group button);
   pyflakes / vulture / pylint duplicate-code clean.

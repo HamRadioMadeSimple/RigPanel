@@ -17,7 +17,7 @@ Edit Rig Settings is now one clear, safe workflow: **Download from Rig -> look (
 - **Check my radio** (Settings menu): for radios added with Add my radio - tests the RECEIVE / FILTERS buttons,
   hides the ones the radio doesn't take, shows only its own steps. Never transmits, puts everything back.
 - **Other radios are community-supported**: Share with other owners posts the result in GitHub Discussions >
-  Radio reports; owner-kept list `docs/RADIOS.md`; new guide **Add Your Radio** (PDF in docs/).
+  Radio reports; owner-kept list `RADIOS.md`; new guide **Add Your Radio** (PDF in docs/).
 - Main screen: the tuner in / out button is gone (TUNE switches the tuner in); PROC switched on the main screen
   shows in the Default Settings note, level drop-downs don't.
 
@@ -30,7 +30,7 @@ Edit Rig Settings is now one clear, safe workflow: **Download from Rig -> look (
   picture in the Add Your Radio guide); radio list status "Expected" is now **Should work (untested)**.
 - **28c**: other radios are **community-supported**. Check my radio's **Share with other owners** copies the report
   and opens a post in GitHub **Discussions > Radio reports** (was: a new issue). Discussion form
-  `.github/DISCUSSION_TEMPLATE/radio-reports.yml` replaces the issue form; owner-kept list `docs/RADIOS.md`;
+  `.github/DISCUSSION_TEMPLATE/radio-reports.yml` replaces the issue form; owner-kept list `RADIOS.md`;
   CONTRIBUTING (share, update the list, fix it), README, Add Your Radio guide and User Guide say so.
 - **28b**: Check my radio also tries Icom ATT 10 dB (IC-9700 / IC-R8600 family). New guide
   **RigPanel_Add_Your_Radio** (.docx + .pdf): add, check, report, and a table of radios - works / expected / not

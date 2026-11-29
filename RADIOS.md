@@ -7,7 +7,7 @@ and keep this list up to date.
 Every radio flrig supports gets frequency, mode, bandwidth, VFOs, PTT, TUNE, RF power, mic gain, AF volume and the
 meters through flrig. This list is about the **RECEIVE / FILTERS buttons** - the buttons in that panel of the main window: AGC, preamp,
 ATT, NB, NR, notch, auto notch, BKIN, FIL1-3 - RigPanel sends the radio's own commands for them of radios added with **Settings ▾ > Add my radio**. How to add and check a radio:
-[Add your radio](RigPanel_Add_Your_Radio.pdf).
+[Add your radio](docs/RigPanel_Add_Your_Radio.pdf).
 
 | Status | Meaning |
 |---|---|
