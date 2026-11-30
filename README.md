@@ -6,7 +6,7 @@ Works with any radio flrig supports; full controls are built in for the **Icom I
 
 **Version 1.4.5** - Windows 10/11 and Linux (Mint 21 / Ubuntu 22.04 or newer, Debian 12). Tested with flrig **2.0.09** and **2.0.12**.
 
-**Download:** [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest)
+**Download:** [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) · **Guides:** [docs](docs) · **Video:** [RigPanel on YouTube](https://youtu.be/-OXi1uWziBA) · **Website:** [hamradiomadesimple.github.io](https://hamradiomadesimple.github.io/)
 
 ![RigPanel main window](images/main_window.png)
 
