@@ -64,7 +64,7 @@ body.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageR
   transformation: { width: 84, height: 84 }, altText: { title: "RigPanel", description: "RigPanel icon", name: "icon" } })] }));
 body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [b("RigPanel", { size: 52, color: NAVY })] }));
 body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [b("Add Your Radio", { size: 32, color: RED })] }));
-body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [t("Version 1.4.5 for Windows and Linux • Build 2026-11-28e", { size: 18, color: GREY })] }));
+body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [t("Version 1.4.6 for Windows and Linux • Build 2026-12-05d", { size: 18, color: GREY })] }));
 
 body.push(p([t("RigPanel knows the "), b("Icom IC-7300"), t(" and "), b("Yaesu FT-891"), t(" inside out - they are the author's radios. Every other radio that flrig supports works too: frequency, mode, bandwidth, PTT, TUNE, power, mic gain, volume and the meters all go through flrig. This guide shows how to "), b("add your radio"), t(", let RigPanel "), b("check"), t(" which RECEIVE / FILTERS buttons it takes, and "), b("share the result"), t(" with other owners of your radio - other radios are supported by their owners.")]));
 body.push(box([b("Using an IC-7300 or FT-891? "), t("Skip this guide - they are built in and need no adding or checking.")], AMBER_BG));

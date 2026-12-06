@@ -30,7 +30,7 @@ class App(Extras):
         self.ptt = False
         self.pmax = 100.0
         self.touched = {}
-        self.ctl_widgets = {}
+        self.ctl_widgets, self.ctl_arrows = {}, {}
         self.ctl_values = {}
         self.ctl_levels = {}          # e.g. {"nr": 7}: levels set from the \u25be menus
         self.pending_freq = None
@@ -347,14 +347,14 @@ class App(Extras):
                                     f"{self.KIND_NAMES[k]} mode and width. Make a Rig Setting named "
                                     f"{self.KIND_NAMES[k]} to set more with this button"))
         g = tk.Frame(mf, bg=C["panel"])                  # groups spread evenly across the row
-        g.pack(side="left", expand=True)
+        g.pack(side="left", expand=True, padx=(12, 0))
         small_label(g, "Mode").pack(side="left", padx=(0, 6))
         self.mode_var = tk.StringVar()
         self.mode_combo = ttk.Combobox(g, textvariable=self.mode_var, width=9, state="readonly")
         self.mode_combo.pack(side="left")
         self.mode_combo.bind("<<ComboboxSelected>>", lambda e: self.set_mode(self.mode_var.get()))
         g = tk.Frame(mf, bg=C["panel"])
-        g.pack(side="left", expand=True)
+        g.pack(side="left", expand=True, padx=(12, 0))
         small_label(g, "Bandwidth").pack(side="left", padx=(0, 6))
         self.bw_var = tk.StringVar()
         self.bw_combo = ttk.Combobox(g, textvariable=self.bw_var, width=9, state="readonly")
@@ -464,7 +464,7 @@ class App(Extras):
     def _build_rx_controls(self):
         for c in self.rx_body.winfo_children():
             c.destroy()
-        self.ctl_widgets = {}
+        self.ctl_widgets, self.ctl_arrows = {}, {}
         prof = self.profile
         self._build_mode_controls(prof)
         if not prof:
@@ -499,16 +499,20 @@ class App(Extras):
         tg.pack(anchor="w", pady=(8, 0))
         for ctl in [c for c in prof.controls if c.kind == "toggle" and c.row == "rx"]:
             b = FlatButton(tg, ctl.label, font=(FONT.ui, 10, "bold"), on_color=C["green"])
-            b.command = lambda c=ctl: self.set_control(c, 0 if self.ctl_values.get(c.key) else 1)
+            b.command = lambda c=ctl: self._toggle_clicked(c)
             b.pack(side="left", padx=(0, 0 if ctl.level else 4))
             self.ctl_widgets[ctl.key] = b
+            if ctl.key in self.VOICE_ONLY_CTLS:
+                Tooltip(b, lambda c=ctl: self._voice_only_tip(c) or f"{c.label} on / off")
+            arrow = None
             if ctl.level:                           # \u25be = pick the level (e.g. DNR 1-15)
                 arrow = FlatButton(tg, "\u25be", font=(FONT.ui, 10, "bold"))
                 arrow.config(padx=4)
-                arrow.command = lambda c=ctl, w=arrow: self.level_menu(c, w)
+                arrow.command = lambda c=ctl, w=arrow: self._level_clicked(c, w)
                 arrow.pack(side="left", padx=(1, 4))
-                Tooltip(arrow, f"{ctl.label} level")
+                Tooltip(arrow, lambda c=ctl: self._voice_only_tip(c) or f"{c.label} level")
                 self.worker.submit(lambda w, c=ctl: w.ctl_level(c))
+            self.ctl_arrows[ctl.key] = arrow
         # 11-16g: "changed from your Voice settings" notice (packed only when the radio differs)
         self.kind_note = tk.Frame(self.rx_body, bg=C["panel"])
         self.kind_note_btn = FlatButton(self.kind_note, "Default Settings", font=(FONT.ui, 9, "bold"))
@@ -732,7 +736,8 @@ class App(Extras):
             d["mode"] = self.mode or d["mode"]    # 11-06h: a late reading of the old mode - don't switch back
         if self.mode and d["mode"] and memory_kind(self.mode) != memory_kind(d["mode"]):
             self.mode = d["mode"]                 # 11-06b: the new mode first, or its width is saved as the old kind's
-            self._restore_levels(memory_kind(d["mode"]))
+            if not self.wwv_busy():               # WWVSync (own app) on WWV in AM isn't a switch to Voice
+                self._restore_levels(memory_kind(d["mode"]))
         elif getattr(self, "swap_check", 0) and time.monotonic() < self.swap_check and d.get("bw") \
                 and is_data_mode(d["mode"]) and parse_hz(d["bw"]) == 500 and self.levels_var.get():
             self.swap_check = 0
@@ -742,6 +747,7 @@ class App(Extras):
         self.mode = d["mode"]
         self._show_shift_row()
         self._show_cw_rows()
+        self._show_voice_only()
         if not self._recent("mode"):
             self.mode_var.set(self.mode)
             self.vd.set(memory_kind(self.mode))
@@ -911,14 +917,51 @@ class App(Extras):
             y = max(0, widget.winfo_rooty() - m.winfo_reqheight())
         popup_menu(m, x, y)
 
+    # 12-05b: PROC (speech processor) is a Voice control. In Data and CW it is greyed out,
+    # and pressing Data / CW from a Voice mode turns it off first (the FT-891 refuses it in DATA-U).
+    VOICE_ONLY_CTLS = ("proc",)
+
+    def _voice_only_locked(self, key):
+        return key in self.VOICE_ONLY_CTLS and memory_kind(self.mode or "") != "voice"
+
+    def _voice_only_tip(self, ctl):
+        if self._voice_only_locked(ctl.key):
+            return f"{ctl.label} works in Voice only (SSB / AM / FM). Greyed out in Data and CW"
+        return ""
+
+    def _voice_only_note(self, ctl):
+        self.log(f"{ctl.label} works in Voice only. It is off in Data and CW.")
+
+    def _toggle_clicked(self, ctl):
+        if self._voice_only_locked(ctl.key):
+            return self._voice_only_note(ctl)
+        self.set_control(ctl, 0 if self.ctl_values.get(ctl.key) else 1)
+
+    def _level_clicked(self, ctl, w):
+        if self._voice_only_locked(ctl.key):
+            return self._voice_only_note(ctl)
+        self.level_menu(ctl, w)
+
+    def _show_voice_only(self):
+        for key in self.VOICE_ONLY_CTLS:
+            b = self.ctl_widgets.get(key)
+            if not isinstance(b, FlatButton):
+                continue
+            lock = self._voice_only_locked(key)
+            for w in (b, self.ctl_arrows.get(key)):
+                if w is None or getattr(w, "_vo_lock", None) == lock:
+                    continue
+                w._vo_lock = lock
+                w.base, w.base_fg = (C["panel2"], C["dim"]) if lock else (None, None)
+                w.config(cursor="arrow" if lock else "hand2")
+                w.set_on(False if lock else (w is b and bool(self.ctl_values.get(key))))
+
     def _show_ctl(self, key, value):
         w = self.ctl_widgets.get(key)
         if isinstance(w, Segmented):
             w.set(value)
         elif isinstance(w, FlatButton):
-            w.set_on(bool(value))
-            if key == "tuner":                    # the big band-row button says what it is
-                w.config(text="Tuner In" if value else "Tuner Bypass")
+            w.set_on(bool(value) and not self._voice_only_locked(key))
 
     # ---------------- actions ----------------
     def _need_link(self):
@@ -1162,6 +1205,7 @@ class App(Extras):
     def set_mode(self, mode):
         if not mode or not self._need_link():
             return
+        self._voice_only_off(mode)
         self.mode_var.set(mode)
         self.vd.set(memory_kind(mode))
         self._touch("mode")
@@ -1174,6 +1218,16 @@ class App(Extras):
         """The Rig Setting named Voice / Data / CW (11-06c: the mode row runs it; it has no button of its own)."""
         want = self.KIND_NAMES.get(kind, "").lower()
         return next((m for m in self.macro_list() if m["name"].strip().lower() == want), None)
+
+    def _voice_only_off(self, new_mode):
+        """12-05b: leaving Voice? Turn PROC off first, while the radio still accepts it.
+        The worker runs jobs in order, so this goes out before the mode change."""
+        if not self.profile or memory_kind(self.mode or "") != "voice" or memory_kind(new_mode) == "voice":
+            return
+        for ctl in self.profile.controls:
+            if ctl.key in self.VOICE_ONLY_CTLS and self.ctl_values.get(ctl.key):
+                self.set_control(ctl, 0, remember=False)
+                self.log(f"{ctl.label} turned off (Voice only)")
 
     def set_voice_data(self, kind):
         m = self._kind_macro(kind) if self._has_macros() else None
@@ -1356,6 +1410,8 @@ class App(Extras):
             mem["att"] = 0                        # remembered before 27c with both on: keep the preamp
             save_config(self.cfg)
         for key, v in sorted(mem.items(), key=lambda kv: kv[0] == "preamp"):   # preamp last: it wins, like the radio
+            if key in self.VOICE_ONLY_CTLS and kind != "voice":
+                continue                          # 12-05d: an old "PROC on" saved for Data / CW - the radio refuses it
             ctl = next((c for c in (self.profile.controls if self.profile else []) if c.key == key), None)
             if ctl is not None and self.ctl_values.get(key) is not None and self.ctl_values[key] != v:
                 self.set_control(ctl, v, remember=False)
@@ -1652,6 +1708,12 @@ class App(Extras):
         else:
             msg, col = f"{r['name']}: all {r['ok']} settings applied and confirmed \u2713", "green"
         self.log(msg)
+        if getattr(self, "kind_answer_for", None) == r["name"]:     # 12-05a: Default Settings' answer beside it
+            self.kind_answer_for = None
+            if real:
+                self._kind_flash(f"\u26a0 Not confirmed by the radio: {', '.join(f.split(' (')[0] for f in real)}", "amber", 8)
+            else:
+                self._kind_flash(f"\u2713 {r['name']} defaults put back ({r['ok']} setting{'s' if r['ok'] != 1 else ''})", "green")
         if self.macro_win is not None and self.macro_win.winfo_exists():
             self.macro_win.say(msg, C[col])          # Save (in use): the answer shows in the editor too
         self.refresh_macro_buttons()
@@ -1785,6 +1847,8 @@ class App(Extras):
         note = getattr(self, "kind_note", None)
         if note is None or not note.winfo_exists():
             return
+        if time.monotonic() < getattr(self, "kind_flash_until", 0):
+            return                                # 12-05a: the green answer to a click stays ~5 s
         here = memory_kind(self.mode) if self.mode else None
         m = self._kind_macro(here) if here and self._has_macros() and self.connected else None
         text = ""
@@ -1800,11 +1864,45 @@ class App(Extras):
         if m is None:
             note.pack_forget()
             return
-        self.kind_note_btn.command = lambda k=here: self.set_voice_data(k)
+        self.kind_note_btn.command = lambda k=here: self.default_settings_clicked(k)
         self.kind_note_btn.set_on(bool(text), C["amber"])
         self.kind_note_lbl.config(text=text)
         if not note.winfo_ismapped():
             note.pack(anchor="w", fill="x", pady=(8, 0), before=self.profile_lbl)
+
+    def default_settings_clicked(self, kind):
+        """12-05a: the Default Settings button always answers, in green beside it for ~5 s: what it put back, or
+        that the radio already has your defaults (before, a click with nothing to send looked dead)."""
+        m = self._kind_macro(kind) if self._has_macros() else None
+        name = self.KIND_NAMES.get(kind, "")
+        n = 0
+        if m is not None:
+            try:
+                n = len(self._only_changed(m["name"], self._macro_steps(m["name"])))
+            except ValueError:
+                n = 0
+        if m is not None and n:
+            self.kind_answer_for = m["name"]          # _macro_done answers: put back, or what wasn't confirmed
+            self.set_voice_data(kind)
+            self._kind_flash(f"Putting back your {name} defaults ({n} setting{'s' if n != 1 else ''}) ...", "green", 20)
+            return
+        self.log(f"{name}: the radio already matches - nothing to send.")
+        self._kind_flash(f"\u2713 Already on your {name} defaults", "green")
+
+    def _kind_flash(self, text, col, secs=5):
+        """Show text beside Default Settings for secs seconds, then the usual note again."""
+        self.kind_flash_until = time.monotonic() + secs
+        self.kind_flash_id = getattr(self, "kind_flash_id", 0) + 1
+        self.kind_note_btn.set_on(False, C["amber"])
+        self.kind_note_lbl.config(text=text, fg=C[col])
+
+        def done(i=self.kind_flash_id):
+            if i == self.kind_flash_id and self.kind_note_lbl.winfo_exists():
+                self.kind_flash_until = 0
+                self.kind_note_lbl.config(fg=C["amber"])
+                self.kind_note_shown = None           # redraw from the radio's state
+                self._mark_kind_buttons()
+        self.root.after(int(secs * 1000) + 100, done)
 
     def open_macro_editor(self):
         if self.macro_win is not None and self.macro_win.winfo_exists():

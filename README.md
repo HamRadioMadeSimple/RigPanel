@@ -4,7 +4,7 @@ A one-screen radio control panel that works **through [flrig](http://www.w1hkj.c
 fldigi and your other digital apps keep sharing the radio. RigPanel never opens the radio's COM port.
 Works with any radio flrig supports; full controls are built in for the **Icom IC-7300** and **Yaesu FT-891**.
 
-**Version 1.4.5** - Windows 10/11 and Linux (Mint 21 / Ubuntu 22.04 or newer, Debian 12). Tested with flrig **2.0.09** and **2.0.12**.
+**Version 1.4.6** - Windows 10/11 and Linux (Mint 21 / Ubuntu 22.04 or newer, Debian 12). Tested with flrig **2.0.09** and **2.0.12**.
 
 **Download:** [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) · **Guides:** [docs](docs) · **Video:** [RigPanel on YouTube](https://youtu.be/-OXi1uWziBA) · **Website:** [hamradiomadesimple.github.io](https://hamradiomadesimple.github.io/)
 
@@ -39,10 +39,10 @@ Works with any radio flrig supports; full controls are built in for the **Icom I
 
 ## Install
 
-**Windows:** download `RigPanel_Setup_1.4.5.exe` from the [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) and run it (no Python needed). The installer isn't
+**Windows:** download `RigPanel_Setup_1.4.6.exe` from the [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) and run it (no Python needed). The installer isn't
 code-signed: if Windows says "Windows protected your PC", click **More info > Run anyway**.
 
-**Linux:** save `RigPanel_Ver_1.4.5_Linux.tar.gz` from the [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) in your **Downloads** folder, open a terminal
+**Linux:** save `RigPanel_Ver_1.4.6_Linux.tar.gz` from the [Releases page](https://github.com/HamRadioMadeSimple/RigPanel/releases/latest) in your **Downloads** folder, open a terminal
 (Ctrl+Alt+T) and paste:
 
 ```
@@ -51,13 +51,13 @@ mkdir -p ~/Applications && tar -xzf "$F" -C ~/Applications
 sh ~/Applications/"$(tar -tzf "$F" | head -n 1 | cut -d/ -f1)"/linux_install.sh
 ```
 
-It installs into `~/Applications/RigPanel Ver 1.4.5` with a menu entry and a desktop icon. The same lines update
+It installs into `~/Applications/RigPanel Ver 1.4.6` with a menu entry and a desktop icon. The same lines update
 it. The ready-made Linux package runs on Linux Mint 21 / Ubuntu 22.04 or newer on 64-bit PCs; on anything else
 (older Linux, Raspberry Pi) run from source (below). Prefer one file? `RigPanel-x86_64.AppImage` on the Releases page
 runs without installing (make it executable, then double-click). Details:
 [docs/RigPanel-Linux-Install.pdf](docs/RigPanel-Linux-Install.pdf).
 
-Guides: [User Guide](docs/RigPanel_v1.4.5_User_Guide.pdf) · [Quick Start](docs/RigPanel_Quick_Start.pdf) ·
+Guides: [User Guide](docs/RigPanel_v1.4.6_User_Guide.pdf) · [Quick Start](docs/RigPanel_Quick_Start.pdf) ·
 [Linux install](docs/RigPanel-Linux-Install.pdf) · [Add your radio](docs/RigPanel_Add_Your_Radio.pdf).
 
 ## Works with your radio
@@ -131,8 +131,8 @@ The release files are built by GitHub (`.github/workflows/release.yml`, Linux on
 tag is made. To build yourself:
 
 - Windows: `build_windows.bat` (needs Python 3.9+ and [Inno Setup 6](https://jrsoftware.org/isdl.php))
-  -> `output\RigPanel_Setup_1.4.5.exe`
-- Linux: `bash build_linux.sh` (`--appimage` also makes the AppImage) -> `output/RigPanel_Ver_1.4.5_Linux.tar.gz`.
+  -> `output\RigPanel_Setup_1.4.6.exe`
+- Linux: `bash build_linux.sh` (`--appimage` also makes the AppImage) -> `output/RigPanel_Ver_1.4.6_Linux.tar.gz`.
   Build on the oldest Linux you want it to run on.
 
 ## Layout

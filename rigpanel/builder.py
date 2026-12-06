@@ -735,7 +735,11 @@ class MacroBuilder(tk.Toplevel):
 
     @staticmethod
     def _grey_text(key):
-        return "set in Data" if key in DATA_ONLY else "main screen"
+        if key in DATA_ONLY:
+            return "set in Data"
+        if key in VOICE_ONLY:
+            return "Voice only"
+        return "CW only" if key in CW_ONLY else "main screen"
 
     def _leave(self):
         return KIND_LEAVE + self._data_only()

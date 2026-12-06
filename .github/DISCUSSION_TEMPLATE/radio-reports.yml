@@ -21,7 +21,7 @@ body:
     attributes:
       label: RigPanel build, flrig version, computer
       description: The build is at the bottom right of RigPanel
-      placeholder: RigPanel 1.4.5 build 2026-11-28c, flrig 2.0.12, Windows 11
+      placeholder: RigPanel 1.4.6 build 2026-12-05d, flrig 2.0.12, Windows 11
     validations:
       required: true
   - type: textarea

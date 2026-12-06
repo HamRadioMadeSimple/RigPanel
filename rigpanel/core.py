@@ -38,8 +38,8 @@ except ImportError:
 # Config / look
 # --------------------------------------------------------------------------
 APP_NAME = "RigPanel"
-APP_VERSION = "1.4.5"
-APP_BUILD = "2026-11-28e"     # bump on every release (YYYY-MM-DD + letter)
+APP_VERSION = "1.4.6"
+APP_BUILD = "2026-12-05d"     # bump on every release (YYYY-MM-DD + letter)
 
 def _data_dir():
     """Per-user folder for settings and the debug log (always writable, even when the app

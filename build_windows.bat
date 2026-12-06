@@ -6,7 +6,7 @@ rem  Double-click this file in the RigPanel folder.
 rem ======================================================================
 setlocal
 cd /d "%~dp0"
-set VER=1.4.5
+set VER=1.4.6
 rem On GitHub (CI set) never wait for a key
 if defined CI (set "PAUSE=ver>nul") else (set "PAUSE=pause")
 

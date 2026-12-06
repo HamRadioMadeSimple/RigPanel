@@ -505,7 +505,8 @@ class Extras:
     def _check_copy(self):
         self.root.clipboard_clear()
         self.root.clipboard_append(self.check_report)
-        self.check_msg.config(text="Report copied - paste it into a GitHub issue or an email.", fg=C["green"])
+        self.check_msg.config(text="Report copied - paste it into a post in Discussions > Radio Reports on GitHub "
+                                   "(Share with other owners opens it), or into an email.", fg=C["green"])
 
     def _check_to_github(self):
         import urllib.parse
@@ -785,3 +786,31 @@ class Extras:
                 self.scan_btn.pack_forget()
         except (tk.TclError, AttributeError):
             pass
+
+    # ---------------- WWVSync (separate app) ----------------
+    # 12-05c: WWV is not built into RigPanel. If the stand-alone WWVSync has the radio on WWV, it keeps a small
+    # file, radio_busy.json; RigPanel then doesn't treat the trip to AM as a switch to Voice.
+    def wwv_busy(self):
+        """True while the WWVSync app has the radio on WWV (its radio_busy.json is fresh and WWVSync is running)."""
+        import json
+        d = (os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "WWVSync") if sys.platform == "win32"
+             else os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "wwvsync"))
+        try:
+            p = os.path.join(d, "radio_busy.json")
+            if time.time() - os.path.getmtime(p) > 90:
+                return False
+            with open(p, encoding="utf-8") as f:
+                pid = int(json.load(f).get("pid"))
+            if sys.platform == "win32":
+                import ctypes
+                h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+                if not h:
+                    return False
+                code = ctypes.c_ulong()
+                ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
+                ctypes.windll.kernel32.CloseHandle(h)
+                return code.value == 259
+            os.kill(pid, 0)
+            return True
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False

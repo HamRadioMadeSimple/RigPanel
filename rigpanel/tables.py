@@ -153,7 +153,12 @@ KIND_LEAVE = ("0512", "1615")   # FT-891 ATAS / TUNER SELECT: the ANTENNA button
 # IC-7300 DATA MOD, USB / ACC MOD level, ACC/USB AF output level + select; FT-891 08-01 DATA MODE, 08-09..08-12.
 # Receive buttons a kind never sets: Data leaves ATT to the main-screen button - the IC-7300 keeps ATT per band and
 # ATT turns the preamp off, so a saved ATT got undone / was confusing (11-27d). Voice and CW keep ATT.
-KIND_FREE = {"data": ("ATT",)}
+# 12-05a (MJ): rows that belong to one kind only, greyed and never sent by the others. FT-891 PROC / PROC level and
+# 11-05 SSB MIC SELECT are Voice only (the radio won't take PROC in DATA-U, so Data's "PROC OFF" never confirmed);
+# BKIN (break-in) is CW only, both radios.
+VOICE_ONLY = ("PROC", "PROCLV", "1105")
+CW_ONLY = ("BKIN",)
+KIND_FREE = {"voice": CW_ONLY, "data": ("ATT",) + VOICE_ONLY + CW_ONLY, "cw": VOICE_ONLY}
 DATA_ONLY = ("0067", "0065", "0064", "0060", "0059", "0801", "0809", "0810", "0811", "0812")
 RX_SELECTS = ("AGC", "PAMP", "IPO", "ATT")    # Rig Settings items with a choice of values (not ON / OFF)
 RX_KEYS = RX_SELECTS + ("IP+", "NB", "NR", "DNR", "NOTCH", "AUTO NOTCH", "DNF")   # shown blue in Common (11-25c)

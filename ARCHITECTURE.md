@@ -1,4 +1,4 @@
-# RigPanel: Architecture (Ver 1.4.5, build 2026-11-28e)
+# RigPanel: Architecture (Ver 1.4.6, build 2026-12-05d)
 
 > This describes RigPanel **as actually built** at build 2026-11-28e.
 > The source code is authoritative: if this document and the code disagree, the code wins -
@@ -10,7 +10,7 @@
 > real cause.
 >
 > Companion docs: `RigPanel_Session_Handoff.md` (start of a session), `dev/FLRIG_COMPATIBILITY.md`
-> (flrig findings + how to re-test), `RigPanel_v1.4.5_User_Guide.pdf`, `RigPanel-Linux-Install.pdf`, `RigPanel_Quick_Start.pdf` (Word masters kept by the author).
+> (flrig findings + how to re-test), `RigPanel_v1.4.6_User_Guide.pdf`, `RigPanel-Linux-Install.pdf`, `RigPanel_Quick_Start.pdf` (Word masters kept by the author).
 
 ---
 
@@ -55,10 +55,10 @@ audio waterfall + pop-out + Compact View, Shift hot keys, Dark/Light themes, set
 
 | Item | State |
 |---|---|
-| Version | `APP_VERSION = "1.4.5"`, `APP_BUILD = "2026-11-28e"` (`rigpanel/core.py`; shown in title, header, status bar). 1.4.1 = the features of 2026-10-25/26, 1.4.2 = the tidy-up |
+| Version | `APP_VERSION = "1.4.6"`, `APP_BUILD = "2026-12-05d"` (`rigpanel/core.py`; shown in title, header, status bar). 1.4.1 = the features of 2026-10-25/26, 1.4.2 = the tidy-up |
 | IC-7300 | Windows 11, **flrig 2.0.12** (current release) - proven 2026-10-24 after the hex-format fix (§5): receive controls change the radio, VFO switch fast, Rig Settings confirm. Earlier also on 2.0.10. Filter item + Save & Apply + resizable editor used by the operator 2026-10-27 (Windows PC was on 27n) |
 | FT-891 | Linux Mint (the operator's go-box PC), **flrig 2.0.09**, Digirig `/dev/ttyUSB0` 19200 baud, FC-50 + ATAS - proven 2026-10-22..24 incl. V1.4 Linux package, Tuner, DNR level, Po meter. **Proven on real flrig 2.0.12 2026-10-27** (side-by-side build on the Mint PC, build 27o: fast after the `cmd_string` + checked-read fix, FLRIG_COMPATIBILITY.md) |
-| Packaging | Windows: `build_windows.bat` (PyInstaller + Inno Setup 6, `VER=1.4.5`) → `output\RigPanel_Setup_1.4.5.exe`, installs to `C:\Program Files (x86)\RigPanel` (admin), desktop icon. Linux (11-02a, standard layout shared with the operator's other apps): `build_linux.sh` (`--appimage`: also the AppImage; GitHub builds releases on Ubuntu 22.04 via `.github/workflows/release.yml`) → `output/RigPanel_Ver_1.4.5_Linux.tar.gz` (top folder `RigPanel Ver 1.4.5`, + `VERSION`, `linux_install.sh`, install + quick-start docs); users unpack it into `~/Applications` and run `sh linux_install.sh` there (menu entry + trusted desktop icon, offers to remove older copies incl. the old `~/.local/share/rigpanel`). Install doc: `docs/RigPanel-Linux-Install.docx`. **One-step update: `bash ~/Downloads/update_linux.sh`** (newest RigPanel_V*.zip in Downloads → fresh folder → build → install; keeps `.buildenv`). Linux package proven on the Mint PC; Windows installer built and run by the operator (1.3) |
+| Packaging | Windows: `build_windows.bat` (PyInstaller + Inno Setup 6, `VER=1.4.6`) → `output\RigPanel_Setup_1.4.6.exe`, installs to `C:\Program Files (x86)\RigPanel` (admin), desktop icon. Linux (11-02a, standard layout shared with the operator's other apps): `build_linux.sh` (`--appimage`: also the AppImage; GitHub builds releases on Ubuntu 22.04 via `.github/workflows/release.yml`) → `output/RigPanel_Ver_1.4.6_Linux.tar.gz` (top folder `RigPanel Ver 1.4.6`, + `VERSION`, `linux_install.sh`, install + quick-start docs); users unpack it into `~/Applications` and run `sh linux_install.sh` there (menu entry + trusted desktop icon, offers to remove older copies incl. the old `~/.local/share/rigpanel`). Install doc: `docs/RigPanel-Linux-Install.docx`. **One-step update: `bash ~/Downloads/update_linux.sh`** (newest RigPanel_V*.zip in Downloads → fresh folder → build → install; keeps `.buildenv`). Linux package proven on the Mint PC; Windows installer built and run by the operator (1.3) |
 | Tests | `bash tests/run_all.sh /usr/bin/python3.12`: `names_check.py`, then `regress.py` and `features.py` against `mock_flrig.py` (FT-891 `--real891`, IC-7300 `--flrig212`). Result of the 27q run: §10. Voice Scan checks removed from `features.py` with the feature |
 | Python | 3.9+, standard library + Tk; `numpy`, `sounddevice`, `pillow` only for the waterfall |
 | Repo | Ready for GitHub (README, CHANGELOG, requirements.txt, .gitignore, .gitattributes (line endings), GPL-3.0 planned). Handoff file is git-ignored |
@@ -684,6 +684,22 @@ Best practice in the UI: **Download from Rig -> look -> Take radio's values / Ig
   pyflakes / vulture / pylint duplicate-code clean.
 - Guides: **RigPanel_Add_Your_Radio** (.docx made by `tools/guide_src/make_guide.js` from screenshots; run
   `node tools/guide_src/make_guide.js tools/guide_src/shots icon.png out.docx`, then export the PDF).
+
+### 8.11 1.4.6 (bug fix, builds 2026-12-03a-05d)
+- **FT-891 PROC is Voice only** (the radio refuses PROC in DATA-U, so a Data "PROC OFF" never confirmed and Default
+  Settings looked dead). `tables.py`: `VOICE_ONLY` (PROC, PROCLV, 1105), `CW_ONLY` (BKIN), `KIND_FREE` per kind ->
+  greyed "Voice only" / "CW only" in the editor (`builder._grey_text`), never sent by `_macro_steps`.
+  `app.py`: `VOICE_ONLY_CTLS` ("proc"); `_voice_only_off(new_mode)` from `set_mode` turns PROC off **before** a
+  Voice -> Data / CW mode change (the worker runs jobs in order); `_show_voice_only` greys the button and its ▾ outside
+  Voice (`_toggle_clicked` / `_level_clicked` refuse with a status line); `_restore_levels` never puts a PROC value
+  back for Data / CW (05d: an old remembered "PROC on" for Data was sent and refused). (`App.CW_ONLY` = main-screen
+  control keys, `tables.CW_ONLY` = Rig Settings items - two names, two meanings.)
+- **Default Settings answers** (`default_settings_clicked`, `_kind_flash`, `kind_answer_for` read in `_macro_done`):
+  green "Putting back ... (n settings)", then "✓ put back" / amber "⚠ Not confirmed by the radio: ..." /
+  "✓ Already on your ... defaults"; the usual note returns after ~5 s.
+- **WWVSync** is a separate app. `extras.wwv_busy()`: while WWVSync's `radio_busy.json` is < 90 s old and its pid
+  runs, a mode change to AM is not a Voice switch (`_on_poll` skips `_restore_levels`). WWV time sync was built into
+  RigPanel in test builds 03a-05b only (never released) and taken out at 05c.
 
 ## 9. Settings file (`DATA_DIR/settings.json`)
 

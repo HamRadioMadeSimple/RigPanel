@@ -1,6 +1,6 @@
 ; RigPanel installer (Inno Setup 6). Built by build_windows.bat.
 #ifndef MyVersion
-  #define MyVersion "1.4.5"
+  #define MyVersion "1.4.6"
 #endif
 
 [Setup]

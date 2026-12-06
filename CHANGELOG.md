@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.6 - bug fix release (build 2026-12-05d)
+A small fix release for the FT-891 PROC (speech processor) and the Default Settings button.
+- **FT-891: PROC is Voice only.** The radio won't take a PROC change in DATA-U, so a Data setting with "PROC OFF" was
+  never confirmed and the Default Settings button seemed to do nothing. Now pressing Data or CW from a Voice mode
+  turns PROC off first, then changes the mode; in Data and CW the PROC button and its ▾ are greyed ("works in Voice
+  only"), and your Voice PROC setting comes back when you return to Voice. An old "PROC on" remembered for Data or
+  CW is no longer put back.
+- **Edit Rig Settings:** PROC, PROC level and 11-05 SSB MIC SELECT are greyed "Voice only" in Data and CW; BKIN is
+  greyed "CW only" in Voice and Data. A saved value in those rows is simply not sent.
+- **Default Settings always answers** beside the button: what it is putting back, then "✓ ... defaults put back",
+  "⚠ Not confirmed by the radio: ..." or "✓ Already on your ... defaults".
+- If the separate **WWVSync** app has the radio on WWV (AM), RigPanel doesn't treat that as a switch to Voice.
+- Check my radio: the Copy report message points to Discussions > Radio Reports.
+- Guides: User Guide 1.4.6 (What's new), Quick Start, Linux install and Add Your Radio say 1.4.6.
+
 ## 1.4.5 - release summary (build 2026-11-28e)
 Edit Rig Settings is now one clear, safe workflow: **Download from Rig -> look (green = same, amber = different)
 -> Take radio's values / Ignore Rig / click one value -> Save**.
